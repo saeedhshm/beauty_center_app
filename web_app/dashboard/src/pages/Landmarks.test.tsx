@@ -6,7 +6,7 @@ import { AuthContext } from '../auth/auth-context';
 import { DashboardShell } from '../layout/DashboardShell';
 import { OverviewPage } from './OverviewPage';
 import { json } from '../test/http-stub';
-import { I18nProvider } from '../i18n/i18n';
+import { I18nProvider } from '../i18n/I18nProvider';
 
 afterEach(() => vi.unstubAllGlobals());
 

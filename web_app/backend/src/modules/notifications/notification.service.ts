@@ -124,7 +124,8 @@ export class NotificationService implements Notifier {
       }
       const data = notification.data && typeof notification.data === 'object' ? notification.data as Record<string, string> : undefined;
       try {
-        await this.sender.send({ tokens, title: notification.title, body: notification.body, ...(data ? { data } : {}) });
+        await this.sender.send({ tokens, title: notification.title, body: notification.body,
+          ...(data?.bookingId ? { data: { bookingId: data.bookingId, type: notification.type } } : {}) });
         if (await this.repo.markSent(row.id, now)) sent += 1;
       } catch (error) {
         const reason = error instanceof AppError ? error.message : 'PUSH_DELIVERY_FAILED';

@@ -1,5 +1,5 @@
 import { createTheme } from '@mui/material/styles';
-import type { Direction } from '../i18n/i18n';
+import type { Direction } from '../i18n/translations';
 
 export function createAppTheme(direction: Direction) {
   return createTheme({

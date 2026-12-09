@@ -131,6 +131,7 @@ class FirebasePushProvider implements PushProvider {
   @override
   Future<void> deleteToken() async {
     try {
+      if (!await ensureInitialized()) return;
       await _instance?.deleteToken();
     } on Object {
       // Best effort; server-side removal is handled by the registrar.

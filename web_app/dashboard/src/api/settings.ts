@@ -5,6 +5,7 @@ export interface AdminCity {
   name: string;
   code: string | null;
   isActive: boolean;
+  location?: { status: 'ready' | 'not_configured' };
 }
 
 export interface BookingPolicySnapshot {
@@ -41,6 +42,13 @@ export function setCityActive(id: number, isActive: boolean) {
   return apiRequest<AdminCity>(`/api/v1/admin/cities/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ isActive }),
+  });
+}
+
+/** The API validates polygon geometry, bounds, source and inactive-city status. */
+export function replaceCityBoundary(id: number, boundary: unknown) {
+  return apiRequest<AdminCity>(`/api/v1/admin/cities/${id}/boundary`, {
+    method: 'PUT', body: JSON.stringify(boundary),
   });
 }
 

@@ -30,6 +30,7 @@ class BookingReviewSection extends StatefulWidget {
 class _BookingReviewSectionState extends State<BookingReviewSection> {
   List<BookingReview> _reviews = const [];
   bool _loading = true;
+  bool _loadFailed = false;
   int _rating = 5;
   String _comment = '';
   bool _submitting = false;
@@ -41,6 +42,10 @@ class _BookingReviewSectionState extends State<BookingReviewSection> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
     try {
       final reviews = await widget.reviews.forBooking(widget.bookingId);
       if (mounted) {
@@ -50,7 +55,12 @@ class _BookingReviewSectionState extends State<BookingReviewSection> {
         });
       }
     } on Object {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadFailed = true;
+        });
+      }
     }
   }
 
@@ -98,6 +108,14 @@ class _BookingReviewSectionState extends State<BookingReviewSection> {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
+    if (_loadFailed) {
+      return Column(
+        children: [
+          Text(context.lamsa.reviewsLoadFailed),
+          TextButton(onPressed: _load, child: Text(context.lamsa.retry)),
+        ],
+      );
+    }
     final mine = _reviews
         .where(
           (item) => item.isMine(
@@ -141,9 +159,7 @@ class _BookingReviewSectionState extends State<BookingReviewSection> {
                   onPressed: _submitting
                       ? null
                       : () => setState(() => _rating = star),
-                  icon: Icon(
-                    star <= _rating ? Icons.star : Icons.star_border,
-                  ),
+                  icon: Icon(star <= _rating ? Icons.star : Icons.star_border),
                 ),
             ],
           ),

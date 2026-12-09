@@ -65,8 +65,8 @@ export function PayoutDetailPage() {
                 </Typography>
                 <Typography color="text.secondary">
                   {payout.transferRef
-                     ? t('المرجع التشغيلي: {{ref}} · حُوّل في {{date}}', { ref: payout.transferRef, date: formatDateTime(payout.transferredAt) })
-                     : t('مسجل بانتظار التحويل اليدوي؛ ليس تحويلًا مصرفيًا آليًا.')}
+                     ? t('مرجع التحويل: {{ref}} · تاريخ التحويل: {{date}}', { ref: payout.transferRef, date: formatDateTime(payout.transferredAt) })
+                     : t('لم يُسجّل تحويل المبلغ بعد. يتم التحويل البنكي خارج اللوحة.')}
                 </Typography>
               </Box>
                <Chip color={payout.transferredAt ? 'success' : 'warning'} label={payout.transferredAt ? t('محوّلة') : t('مسجلة')} />
@@ -81,7 +81,7 @@ export function PayoutDetailPage() {
                  {t('تسجيل التحويل اليدوي')}
               </Button>
               {payout.transferredAt && (
-                 <Typography variant="caption" color="text.secondary">{t('التحويل المسجل ثابت ولا يُعدّل.')}</Typography>
+                 <Typography variant="caption" color="text.secondary">{t('لا يمكن تعديل بيانات التحويل بعد تسجيل تنفيذه.')}</Typography>
               )}
             </Stack>
           </Paper>
@@ -96,7 +96,7 @@ export function PayoutDetailPage() {
                      <Button size="small" component={RouterLink} to={`/bookings/${booking.id}`}>{t('حجز #{{id}}', { id: booking.id.slice(0, 8) })}</Button>
                     {' · '}{formatDateTime(booking.startsAt)}
                   </Typography>
-                   <Typography>{t('مستحق الخبيرة')}: {formatMoney(booking.expertEarning, booking.currency)}</Typography>
+                   <Typography>{t('نصيب الخبيرة')}: {formatMoney(booking.expertEarning, booking.currency)}</Typography>
                 </Stack>
               ))}
             </Stack>
@@ -108,11 +108,11 @@ export function PayoutDetailPage() {
          <DialogTitle id="payout-transfer-title">{t('تسجيل التحويل اليدوي')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
-             {t('أدخلي مرجع التحويل المنفذ خارج اللوحة. يُسجل بعد تأكيد الخادم فقط، ولا يعني تحويلًا مصرفيًا آليًا.')}
+             {t('أدخل مرجع التحويل الذي نفّذته خارج اللوحة. هذا الإجراء يوثّق التحويل فقط.')}
           </DialogContentText>
           {fieldError && <Alert severity="error" sx={{ mb: 2 }}>{fieldError}</Alert>}
           <TextField
-             label={t('المرجع التشغيلي')}
+             label={t('مرجع التحويل')}
             fullWidth
             value={transferRef}
             onChange={(event) => { setTransferRef(event.target.value); setFieldError(null); }}
@@ -125,7 +125,7 @@ export function PayoutDetailPage() {
             variant="contained"
             disabled={mutation.isPending}
             onClick={() => {
-               if (transferRef.trim() === '') { setFieldError(t('أدخلي المرجع التشغيلي أولًا.')); return; }
+               if (transferRef.trim() === '') { setFieldError(t('أدخل مرجع التحويل أولًا.')); return; }
               mutation.mutate();
             }}
           >

@@ -172,7 +172,7 @@ it('delivers a stored notification to the registered devices without touching th
   // The shared test database holds other users' rows: assert on this booking's message.
   const mine = sent.filter((message) => message.data?.bookingId === booking.id);
   expect(mine).toHaveLength(1);
-  expect(mine[0]!.data).toEqual({ bookingId: booking.id });
+  expect(mine[0]!.data).toEqual({ bookingId: booking.id, type: 'booking_requested' });
   expect(JSON.stringify(mine[0])).not.toContain(booking.addressText);
   const detail = await request(h.app).get(`/api/v1/bookings/${booking.id}`).auth(expert.accessToken, { type: 'bearer' });
   expect(detail.body.data.status).toBe('pending');

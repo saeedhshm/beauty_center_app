@@ -155,11 +155,9 @@ export class AvailabilityService {
     const rangeStart = cairoWallToUtc(cursor.year, cursor.month, cursor.day, 0, 0);
     const endCursor = addLocalDays(to, 1);
     const rangeEnd = cairoWallToUtc(endCursor.year, endCursor.month, endCursor.day, 0, 0);
-    const [weekly, dayExceptions, blocking] = await Promise.all([
-      repo.weekly(expertId),
-      repo.exceptions(expertId, formatLocalDate(cursor), query.to),
-      repo.blockingBookings(expertId, rangeStart, rangeEnd),
-    ]);
+    const weekly = await repo.weekly(expertId);
+    const dayExceptions = await repo.exceptions(expertId, formatLocalDate(cursor), query.to);
+    const blocking = await repo.blockingBookings(expertId, rangeStart, rangeEnd);
     const blocked = blocking.map((b) => [b.startsAt.getTime(), b.endsAt.getTime()] as [number, number]);
 
     for (let step = 0; step < MAX_SLOTS_RANGE_DAYS; step++) {

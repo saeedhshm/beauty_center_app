@@ -65,7 +65,7 @@ void main() {
       }
 
       final expertSession = await register('001', 'expert');
-      await register('002', 'customer');
+      final customerSession = await register('002', 'customer');
       final expertId = expertSession.user.id;
 
       // 2. Approve the expert and publish availability through the real API.
@@ -89,6 +89,13 @@ void main() {
         authenticator: _StaticAuth(token),
       );
       final expertClient = authed(expertSession.accessToken);
+      await AddressApi(authed(customerSession.accessToken)).create(
+        label: 'home',
+        addressText: 'Synthetic UI journey address',
+        cityId: 1,
+        lat: '30.044400',
+        lng: '31.235700',
+      );
       await expertClient.patch<Map<String, dynamic>>(
         '/api/v1/experts/me',
         data: <String, Object?>{
@@ -145,9 +152,19 @@ void main() {
       await tester.pumpAndSettle();
 
       // Seeded service from the real backend renders in real UI.
-      expect(find.text('خدمة E2E'), findsWidgets);
+      expect(find.text(services.items.first.name), findsWidgets);
 
       // 5. Open the real expert detail: profile plus real server slots.
+      await tester.scrollUntilVisible(
+        find.text(expertName),
+        280,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView).first,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.ensureVisible(find.text(expertName));
       await tester.pump();
       await tester.tap(find.text(expertName));
@@ -166,6 +183,17 @@ void main() {
 
       // Real server slots render as real chips in real UI.
       expect(find.byType(ActionChip), findsWidgets);
+      final slot = find.byType(ActionChip).first;
+      await tester.ensureVisible(slot);
+      await tester.tap(slot);
+      await tester.pumpAndSettle();
+      final confirm = find.byKey(const ValueKey('booking-confirm'));
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      final bookings = BookingApi(authed(customerSession.accessToken));
+      final pending = await bookings.bookings(status: 'pending');
+      expect(pending.items.single.expertId, expertId);
+      expect(find.byKey(const ValueKey('booking-cancel')), findsOneWidget);
     },
     timeout: const Timeout(Duration(minutes: 5)),
   );

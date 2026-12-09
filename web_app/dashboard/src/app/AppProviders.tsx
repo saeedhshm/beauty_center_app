@@ -6,7 +6,8 @@ import { prefixer } from 'stylis';
 import rtlPlugin from 'stylis-plugin-rtl';
 import type { ReactNode } from 'react';
 import { AuthProvider } from '../auth/AuthProvider';
-import { I18nProvider, useI18n } from '../i18n/i18n';
+import { I18nProvider } from '../i18n/I18nProvider';
+import { useI18n } from '../i18n/i18n';
 import { createAppTheme } from './theme';
 
 const rtlCache = createCache({ key: 'lamsa-rtl', stylisPlugins: [prefixer, rtlPlugin] });

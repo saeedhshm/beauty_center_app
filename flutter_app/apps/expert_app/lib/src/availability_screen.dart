@@ -36,6 +36,8 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
   ApiFailureKind? _failureKind;
   String? _error;
   bool _saving = false;
+  bool _edited = false;
+  int _loadGeneration = 0;
   bool _loadingExceptions = false;
 
   @override
@@ -71,7 +73,8 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
   ];
 
   Future<void> _load() async {
-    if (!mounted) return;
+    if (!mounted || _saving) return;
+    final generation = ++_loadGeneration;
     setState(() {
       _error = null;
       _failureKind = null;
@@ -79,7 +82,7 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
     try {
       final week = await widget.availability.weekly();
       final exceptions = await widget.availability.exceptions();
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       final grouped = <int, List<_IntervalDraft>>{
         for (var day = 1; day <= 7; day++) day: [],
       };
@@ -89,21 +92,21 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
         );
       }
       setState(() {
-        _week = grouped;
+        if (!_edited) _week = grouped;
         _exceptions = exceptions;
       });
     } on ApiFailure catch (failure) {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
-          _week = null;
+          if (!_edited) _week = null;
           _error = failure.message;
           _failureKind = failure.kind;
         });
       }
     } on Object {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
-          _week = null;
+          if (!_edited) _week = null;
           _error = context.lamsa.availabilityLoadFailed;
         });
       }
@@ -149,6 +152,7 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
       return;
     }
     setState(() {
+      _loadGeneration++;
       _saving = true;
       _error = null;
     });
@@ -165,6 +169,7 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
       }
       setState(() {
         _week = grouped;
+        _edited = false;
         _saving = false;
       });
       if (mounted) {
@@ -179,8 +184,9 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
           failure.kind == ApiFailureKind.validation) {
         // Reload first: `_load` clears the error, so the explanation is set
         // after it or the reason for the reload would never be seen.
+        _edited = false;
         await _load();
-        if (!mounted) return;
+        if (!mounted || _week == null || _error != null) return;
         setState(() => _error = context.lamsa.scheduleConflict);
       } else if (mounted) {
         setState(() {
@@ -203,10 +209,13 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
   /// keeps one source of truth for "cannot save".
   Future<void> _addInterval(int day) async {
     final week = _week;
-    if (week == null) return;
+    if (week == null || _saving) return;
     final draft = await _requestInterval(context, null);
-    if (draft == null || !mounted) return;
-    setState(() => week[day]!.add(draft));
+    if (draft == null || !mounted || _week == null || _saving) return;
+    setState(() {
+      _edited = true;
+      _week![day]!.add(draft);
+    });
   }
 
   Future<void> _addException() async {
@@ -396,7 +405,7 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
                 ),
                 TextButton.icon(
                   key: ValueKey('interval-add-$day'),
-                  onPressed: () => _addInterval(day),
+                  onPressed: _saving ? null : () => _addInterval(day),
                   icon: const Icon(Icons.add),
                   label: Text(context.lamsa.addInterval),
                 ),
@@ -418,9 +427,14 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
                 trailing: IconButton(
                   key: ValueKey('interval-delete-$day-$i'),
                   tooltip: context.lamsa.deleteInterval,
-                  onPressed: () {
-                    setState(() => intervals.removeAt(i));
-                  },
+                  onPressed: _saving
+                      ? null
+                      : () {
+                          setState(() {
+                            _edited = true;
+                            intervals.removeAt(i);
+                          });
+                        },
                   icon: const Icon(Icons.delete_outline),
                 ),
               ),

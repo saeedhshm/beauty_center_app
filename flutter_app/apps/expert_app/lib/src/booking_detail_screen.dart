@@ -40,6 +40,7 @@ class ExpertBookingDetailScreen extends StatefulWidget {
 class _ExpertBookingDetailScreenState extends State<ExpertBookingDetailScreen> {
   Booking? _booking;
   Object? _error;
+  int _request = 0;
 
   @override
   void initState() {
@@ -47,14 +48,37 @@ class _ExpertBookingDetailScreenState extends State<ExpertBookingDetailScreen> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant ExpertBookingDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bookingId != widget.bookingId ||
+        oldWidget.currentUserId != widget.currentUserId ||
+        oldWidget.bookings != widget.bookings) {
+      _booking = null;
+      _load();
+    }
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
+    final request = ++_request;
     setState(() => _error = null);
     try {
       final booking = await widget.bookings.booking(widget.bookingId);
-      if (mounted) setState(() => _booking = booking);
+      if (mounted && request == _request) setState(() => _booking = booking);
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _error = error;
+        if (error is ApiFailure &&
+            const {
+              ApiFailureKind.unauthorized,
+              ApiFailureKind.forbidden,
+              ApiFailureKind.notFound,
+            }.contains(error.kind)) {
+          _booking = null;
+        }
+      });
     }
   }
 
@@ -76,6 +100,7 @@ class _ExpertBookingDetailScreenState extends State<ExpertBookingDetailScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(LamsaSpacing.lg),
                   children: [
+                    if (_error != null) _errorView(),
                     _row(
                       context.lamsa.bookingStatus,
                       context.lamsa.bookingStatusName(_booking!.status),

@@ -174,6 +174,11 @@ it('creates, activates and safely deletes managed cities with atomic audit', asy
   const missingBoundary = await request(h.app).patch(`/api/v1/admin/cities/${created.body.data.id}`).auth(h.admin.accessToken, { type: 'bearer' }).send({ isActive: true });
   expect(missingBoundary.status).toBe(409);
   expect(missingBoundary.body.error.code).toBe('CITY_BOUNDARY_REQUIRED');
+  const outsider = await h.register('customer');
+  const endpoint = `/api/v1/admin/cities/${created.body.data.id}/boundary`;
+  expect([401, 403]).toContain((await request(h.app).put(endpoint).auth(outsider.accessToken, { type: 'bearer' }).send(testBoundary)).status);
+  expect((await request(h.app).put(endpoint).auth(h.admin.accessToken, { type: 'bearer' }).send({ ...testBoundary, geometry: {} })).status).toBe(422);
+  expect((await request(h.app).patch(`/api/v1/admin/cities/${created.body.data.id}`).auth(h.admin.accessToken, { type: 'bearer' }).send({ isActive: true })).status).toBe(409);
   const boundary = await request(h.app).put(`/api/v1/admin/cities/${created.body.data.id}/boundary`).auth(h.admin.accessToken, { type: 'bearer' }).send(testBoundary);
   expect(boundary.status).toBe(200);
   expect(boundary.body.data.location).toEqual({ status: 'ready', bounds: testBoundary.bounds });
@@ -209,6 +214,14 @@ it('creates, activates and safely deletes managed cities with atomic audit', asy
   expect((await request(h.app).get('/api/v1/admin/cities').auth(h.admin.accessToken, { type: 'bearer' })).body.data)
     .not.toContainEqual(expect.objectContaining({ id: disposable.body.data.id }));
   expect((await pool.query("select action from admin_audit_logs where actor_id=$1 and resource_id=$2 and action='city.deleted'", [h.adminId, String(disposable.body.data.id)])).rowCount).toBe(1);
+  const trail = await request(h.app).get('/api/v1/admin/audit-logs').auth(h.admin.accessToken, { type: 'bearer' })
+    .query({ actorId: h.adminId, resourceType: 'city' });
+  expect(trail.status).toBe(200);
+  for (const city of [created.body.data, disposable.body.data]) {
+    expect(trail.body.data.items).toContainEqual(expect.objectContaining({
+      action: 'city.updated', resourceId: String(city.id), cityName: city.name,
+    }));
+  }
 });
 
 it('prevents self-approval and cross-expert writes, hides inactive services, suspended experts and legacy-priced offers', async () => {

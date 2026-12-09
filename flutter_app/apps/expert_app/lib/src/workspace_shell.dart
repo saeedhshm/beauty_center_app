@@ -24,14 +24,8 @@ class ExpertWorkspaceShell extends StatefulWidget {
     required this.reviewApi,
     required this.notificationApi,
     required this.earningApi,
-    this.onBookingOpenerReady,
     super.key,
   });
-
-  /// Receives this shell's booking opener so a push can navigate from
-  /// anywhere in the app while the workspace is alive.
-  final void Function(Future<void> Function(String bookingId))?
-  onBookingOpenerReady;
 
   final SessionManager manager;
   final ExpertGateway expertApi;
@@ -56,7 +50,6 @@ class _ExpertWorkspaceShellState extends State<ExpertWorkspaceShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.onBookingOpenerReady?.call(_openBooking);
   }
 
   @override

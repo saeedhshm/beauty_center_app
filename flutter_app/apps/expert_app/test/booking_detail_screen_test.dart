@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamsa_catalog/lamsa_catalog.dart';
@@ -6,6 +8,74 @@ import 'package:lamsa_localization/lamsa_localization.dart';
 import 'package:lamsa_networking/lamsa_networking.dart';
 
 void main() {
+  for (final kind in [
+    ApiFailureKind.unauthorized,
+    ApiFailureKind.forbidden,
+    ApiFailureKind.notFound,
+  ]) {
+    testWidgets('refresh $kind hides private data even after a stale success', (
+      tester,
+    ) async {
+      final gateway = _BookingGateway();
+      await tester.pumpWidget(
+        _app(
+          ExpertBookingDetailScreen(
+            bookings: gateway,
+            bookingId: _bookingId(1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('12 شارع'), findsOneWidget);
+      final refresh = tester
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+          .onRefresh;
+      final pending = Completer<Booking>();
+      gateway.pending = pending;
+      final stale = refresh();
+      gateway.pending = null;
+      gateway.failure = ApiFailure(
+        kind: kind,
+        code: 'READ_DENIED',
+        message: 'unavailable',
+      );
+      await refresh();
+      await tester.pump();
+      pending.complete(_booking(id: _bookingId(1), status: 'accepted'));
+      await stale;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('12 شارع'), findsNothing);
+      expect(find.text('ملاحظة العميلة'), findsNothing);
+      expect(find.text('إعادة المحاولة'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a failed review read offers retry, never another review', (
+    tester,
+  ) async {
+    final reviews = _ReviewsGateway();
+    await reviews.submit(_bookingId(1), rating: 4);
+    reviews.failRead = true;
+    await tester.pumpWidget(
+      _app(
+        ExpertBookingDetailScreen(
+          bookings: _BookingGateway(status: 'completed'),
+          bookingId: _bookingId(1),
+          currentUserId: reviews.existing.first.reviewerId,
+          reviews: reviews,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('expert-review-submit')), findsNothing);
+    final retry = find.text('إعادة المحاولة');
+    await tester.ensureVisible(retry);
+    reviews.failRead = false;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('تقييمك: '), findsOneWidget);
+    expect(find.byKey(const ValueKey('expert-review-submit')), findsNothing);
+  });
   testWidgets('pending booking renders from a fresh fetch', (tester) async {
     final gateway = _BookingGateway();
     await tester.pumpWidget(
@@ -321,7 +391,8 @@ class _BookingGateway implements BookingGateway {
 
   final String status;
   final String? cancellationReason;
-  final ApiFailure? failure;
+  ApiFailure? failure;
+  Completer<Booking>? pending;
   final String timeZone;
   final String startsAt;
   final String endsAt;
@@ -330,6 +401,7 @@ class _BookingGateway implements BookingGateway {
   @override
   Future<Booking> booking(String id) async {
     fetched.add(id);
+    if (pending != null) return pending!.future;
     final failure = this.failure;
     if (failure != null) throw failure;
     return _booking(
@@ -375,6 +447,7 @@ class _ReviewsGateway implements ReviewGateway {
   final List<BookingReview> existing = [];
   final List<String> submits = [];
   Object? failSubmitWith;
+  bool failRead = false;
 
   @override
   Future<BookingReview> submit(
@@ -398,6 +471,8 @@ class _ReviewsGateway implements ReviewGateway {
   }
 
   @override
-  Future<List<BookingReview>> forBooking(String bookingId) async =>
-      List.of(existing);
+  Future<List<BookingReview>> forBooking(String bookingId) async {
+    if (failRead) throw StateError('read unavailable');
+    return List.of(existing);
+  }
 }

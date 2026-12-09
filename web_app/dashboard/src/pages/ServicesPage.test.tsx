@@ -61,7 +61,7 @@ describe('ServicesPage (mocked API responses, labeled)', () => {
   it('renders the forbidden state when the session is not an admin', async () => {
     stubFetch(async () => errorBody('FORBIDDEN', 403));
     render(<RouterShell initialPath="/services"><ServicesPage /></RouterShell>);
-    expect(await screen.findByText('ليس لديك صلاحية عرض هذا المورد.')).toBeInTheDocument();
+    expect(await screen.findByText('لا تملك صلاحية عرض هذه البيانات.')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'إعادة المحاولة' })).toBeInTheDocument();
   });
 

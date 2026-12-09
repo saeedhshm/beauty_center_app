@@ -63,8 +63,11 @@ export class BookingRepository {
     await this.db.delete(idempotencyKeys).where(eq(idempotencyKeys.id, id));
   }
 
-  async deleteExpiredIdempotencyKeys(now: Date) {
-    return this.db.delete(idempotencyKeys).where(lte(idempotencyKeys.expiresAt, now));
+  async tryLockKey(userId: string, scope: string, key: string) {
+    const result = await this.db.execute<{ acquired: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtextextended(${`${userId}:${scope}:${key}`}, 0)) as acquired`,
+    );
+    return result.rows[0]!.acquired;
   }
 
   async policy() {
@@ -100,21 +103,8 @@ export class BookingRepository {
     return row;
   }
 
-  /** Expert must be visible in the active city selected by the booking address. */
-  async bookableExpert(expertId: string, cityId: number) {
-    const [row] = await this.db.select({ id: users.id }).from(users)
-      .innerJoin(expertProfiles, eq(users.id, expertProfiles.userId))
-      .innerJoin(cities, eq(users.cityId, cities.id))
-      .where(and(
-        eq(users.id, expertId), eq(users.role, 'expert'), eq(users.isActive, true),
-        eq(expertProfiles.approvalStatus, 'approved'), eq(expertProfiles.isAcceptingBookings, true),
-        eq(cities.id, cityId), eq(cities.isActive, true),
-      )).limit(1);
-    return row;
-  }
-
   /**
-   * Same eligibility check under row locks, for accept-time revalidation.
+   * Lock eligibility at creation and recheck at acceptance.
    * Serializes against a concurrent admin suspend: whoever commits first wins,
    * and the loser sees the settled state instead of acting on a stale read.
    */

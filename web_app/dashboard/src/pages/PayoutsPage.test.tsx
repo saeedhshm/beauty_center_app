@@ -62,10 +62,10 @@ describe('Payouts operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     await user.type(screen.getByLabelText('معرف الخبيرة'), expertId);
-    await user.click(screen.getByRole('button', { name: 'عرض المؤهلة' }));
+    await user.click(screen.getByRole('button', { name: 'عرض الحجوزات المؤهلة' }));
     const row = await screen.findByRole('row', { name: /#ddddd/ });
     await user.click(within(row).getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'إنشاء التحويل بالمحدد' }));
+    await user.click(screen.getByRole('button', { name: 'إنشاء تحويل للحجوزات المحددة' }));
     await waitFor(() => expect(calls.some((call) => call === 'POST /api/v1/admin/payouts')).toBe(true));
   });
 
@@ -89,9 +89,9 @@ describe('Payouts operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText('مسجلة')).toBeInTheDocument();
-    expect(screen.getByText(/ليس تحويلًا مصرفيًا آليًا/)).toBeInTheDocument();
+    expect(screen.getByText(/يتم التحويل البنكي خارج اللوحة/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تسجيل التحويل اليدوي' }));
-    await user.type(screen.getByLabelText('المرجع التشغيلي'), 'bank-ops-7');
+    await user.type(screen.getByLabelText('مرجع التحويل'), 'bank-ops-7');
     await user.click(screen.getByRole('button', { name: 'تسجيل' }));
     await waitFor(() => expect(screen.getByText('محوّلة')).toBeInTheDocument());
     expect(await screen.findByText(/bank-ops-7/)).toBeInTheDocument();

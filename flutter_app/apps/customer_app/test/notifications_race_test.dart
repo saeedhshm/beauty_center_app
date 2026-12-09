@@ -50,6 +50,45 @@ void main() {
     );
   }
 
+  testWidgets('continues to page three after an overlapping second page', (
+    tester,
+  ) async {
+    final gateway = _RaceNotificationsGateway();
+    gateway.pages['false|1'] = pageOf([item('one')], hasNext: true);
+    gateway.pages['false|2'] = CatalogPage(
+      items: [item('one'), item('two')],
+      page: 2,
+      limit: 20,
+      hasNext: true,
+    );
+    gateway.pages['false|3'] = CatalogPage(
+      items: [item('three')],
+      page: 3,
+      limit: 20,
+      hasNext: false,
+    );
+    await pumpList(tester, gateway);
+    await tester.pumpAndSettle();
+    final more = find.byKey(const ValueKey('notifications-load-more'));
+    final failed = Completer<CatalogPage<AppNotification>>();
+    gateway.gates['false|2'] = Queue.of([failed]);
+    await tester.ensureVisible(more);
+    await tester.tap(more);
+    await tester.pump();
+    failed.completeError(Exception('page unavailable'));
+    await tester.pumpAndSettle();
+    final retry = find.byKey(const ValueKey('notifications-page-retry'));
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(more);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notification-one')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notification-three')), findsOneWidget);
+    expect(more, findsNothing);
+  });
+
   testWidgets('late response from a previous filter is ignored', (
     tester,
   ) async {

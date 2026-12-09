@@ -164,6 +164,8 @@ export interface Review {
 export interface AuditLog {
   id: string;
   actorId: string;
+  actorName: string | null;
+  cityName: string | null;
   action: string;
   resourceType: string;
   resourceId: string;

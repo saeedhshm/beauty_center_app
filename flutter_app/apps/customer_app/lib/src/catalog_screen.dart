@@ -202,6 +202,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   Expanded(
                     child: DropdownButtonFormField<int>(
                       key: const Key('catalog-service'),
+                      isExpanded: true,
                       initialValue: _serviceId ?? -1,
                       decoration: InputDecoration(
                         labelText: context.lamsa.service,
@@ -1135,6 +1136,7 @@ class _BookingReviewDialogState extends State<_BookingReviewDialog> {
           else
             DropdownButtonFormField<String>(
               key: const ValueKey('booking-address'),
+              isExpanded: true,
               initialValue: _addressId,
               decoration: InputDecoration(
                 labelText: context.lamsa.chooseAddress,
@@ -1230,6 +1232,7 @@ class _SlotsSection extends StatelessWidget {
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
           key: const ValueKey('slots-service'),
+          isExpanded: true,
           initialValue: serviceId,
           decoration: InputDecoration(labelText: context.lamsa.selectService),
           items: [

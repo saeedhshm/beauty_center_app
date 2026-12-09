@@ -1,8 +1,10 @@
 # لمسة — Product Overview & Master Implementation Roadmap
 
-مرجع البداية لـCodex لفهم المنتج ومكوناته وحدود الـMVP وترتيب التنفيذ.
+**خطة العمل الحالية:** [خطة تجهيز لمسة للبيع والتسليم](COMMERCIAL_RELEASE_PLAN.md) (9 ديسمبر 2026). ابدأ بها عند التخطيط للإصدار. تغطي تطبيقَي الهاتف ولوحة الويب والخادم والبيانات والتشغيل، مع إبقاء OTP والخدمات الخارجية بوضعها الحالي.
 
-التاريخ: 2026-10-09
+**عند تكليف المساعد بإصلاح الأخطاء:** ابدأ من [خارطة إصلاح الأخطاء](BUGFIX_ROADMAP.md). فيها ترتيب البنود المفتوحة، ملفات البداية واختبار القبول لكل إصلاح.
+
+هذه الوثيقة مرجع المنتج وخارطة التأسيس الأصلية بتاريخ 9 أكتوبر 2026. أوصاف «لم يُنفذ» والأسئلة المفتوحة ومراحل R0–R7 أدناه تعكس تاريخ كتابتها؛ لا تُستخدم لإعادة بناء ما يعمل الآن. راجع خط الأساس والأولويات في خطة التسليم، والعقود الحالية في `web_app/backend/docs/`.
 
 ## 1. اقرأ هذا أولًا
 
@@ -26,9 +28,10 @@
 | الملف | مسؤوليته |
 | --- | --- |
 | `ROADMAP_README.md` | فكرة المنتج، الرحلات، المكونات، وخطة التنفيذ المتكاملة |
-| `README.md` بعنوان «لمسة — قرارات تصميم قاعدة البيانات» | قرارات الجداول والعلاقات والحالات واللقطات والقيود |
+| `DATABASE_README.md` | قرارات الجداول والعلاقات والحالات واللقطات والقيود |
 | `BACKEND_README.md` | خطة الخادم والوحدات والصلاحيات والحجز والدفع والاختبارات |
-| `DASHBOARD_README.md` | صفحات لوحة الإدارة وصلاحياتها وتكاملها مع API |
+| `DATABASE_README.md` ابتداءً من القسم 16 و`web_app/dashboard/README.md` | خارطة لوحة الإدارة، والتنفيذ والتشغيل الحاليان |
+| `APPS_README.md` و`flutter_app/README.md` | خارطة التطبيقين ومعايير قبول مراحلهما وأوامر تشغيلهما |
 | `AGENTS.md` إن وجد | تعليمات العمل المنطبقة على المستودع أو مجلداته |
 | الـschema والـmigrations وOpenAPI والاختبارات | أدلة التنفيذ الفعلي وعقود التكامل |
 
@@ -146,7 +149,7 @@
 
 الحد الأدنى المبكر: دخول المدير، إدارة الخدمات، مراجعة واعتماد الخبيرات، ومتابعة الحجوزات وتاريخ حالاتها. بعد جاهزية الدفع تُضاف المدفوعات والاسترجاعات والمستحقات، ثم الملخص والإعدادات والتقييمات.
 
-راجع `DASHBOARD_README.md` للتفصيل. تقنية React/TypeScript/Vite/MUI مقترحة للوحة جديدة وليست قرارًا لإعادة كتابة لوحة موجودة. تغيير حالة مالية أو إلغاء حجز يجب أن يمر عبر API ينفذ القاعدة التجارية ويسجل النتيجة.
+راجع القسم 16 وما بعده من `DATABASE_README.md` و`web_app/dashboard/README.md` للتفصيل. اللوحة القائمة تستخدم React/TypeScript/Vite/MUI. تغيير حالة مالية أو إلغاء حجز يجب أن يمر عبر API ينفذ القاعدة التجارية ويسجل النتيجة.
 
 ## 8. المكونات التقنية وحدود المسؤولية
 
@@ -421,26 +424,6 @@ Redis يُضاف لحاجة فعلية. Microservices ليست جزءًا من �
 
 لا تضع مدة تنفيذ أو نسبة اكتمال أو عبارة «جاهز للإنتاج» بلا فحص ودليل. يُحدّث هذا السجل بالنتائج الفعلية، لا بمجرد إنشاء ملفات.
 
-## 17. Prompt البداية الجاهز
+## 17. نقطة الاستئناف الحالية
 
-```text
-Read ROADMAP_README.md first to understand Lamsa's product, actors, journeys,
-MVP boundaries, components, and integrated implementation sequence.
-Then read the database decision document, BACKEND_README.md,
-DASHBOARD_README.md, and applicable AGENTS.md instructions.
-
-Execute R0 only: inspect the existing repository, schema, migrations,
-backend, dashboard, Flutter apps, API contracts, scripts, and tests.
-The owner clarified that the database is not implemented; only its design
-document exists. Verify the latest PROJECT_STATUS.md before planning implementation.
-
-Map implemented, partial, and missing capabilities to the customer, expert,
-and admin journeys. Distinguish real integrations from fixtures or mocks.
-Run available non-destructive checks and report the evidence and blockers.
-Do not modify application code or database schema during this audit.
-
-Provide a concrete scope for R1 or the next incomplete milestone supported
-by the evidence. Ask only for unresolved business decisions that block that
-scope. Preserve existing suitable tools and clearly label proposed choices.
-Do not implement the entire roadmap or deploy anything in this audit.
-```
+ابدأ من [المرحلة 1 في خطة التسليم](COMMERCIAL_RELEASE_PLAN.md). استخدم `PROJECT_STATUS.md` للأدلة التاريخية؛ تحديث الخطة لا يعني اجتياز اختبارات الإصدار أو تنفيذ الإصلاحات.

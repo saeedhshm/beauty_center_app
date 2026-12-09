@@ -1,5 +1,6 @@
 import { clearSession, currentAccessToken, currentRefreshToken, saveSession } from '../auth/session-store';
 import type { AdminSession, ApiEnvelope, ApiErrorBody } from './types';
+import { getActiveLocale, translate } from '../i18n/translations';
 
 export class ApiError extends Error {
   constructor(
@@ -31,11 +32,12 @@ async function responseBody(response: Response): Promise<unknown> {
 async function toApiError(response: Response, body: unknown) {
   const value = body as ApiErrorBody | undefined;
   const retryAfter = response.headers.get('retry-after');
-  const suffix = retryAfter ? ` حاولي مرة أخرى بعد ${retryAfter} ثانية.` : '';
+  const locale = getActiveLocale();
+  const suffix = retryAfter ? ` ${translate(locale, 'حاول مجددًا بعد {{seconds}} ثانية.', { seconds: retryAfter })}` : '';
   return new ApiError(
     response.status,
     value?.error?.code ?? 'REQUEST_FAILED',
-    `${value?.error?.message ?? 'تعذر إكمال الطلب'}${suffix}`,
+    `${value?.error?.message ?? translate(locale, 'تعذّر إكمال الطلب.')}${suffix}`,
     value?.requestId,
     value?.error?.fields,
   );
@@ -52,7 +54,7 @@ async function send(path: string, options: RequestOptions, token: string | null)
 async function refreshAdminSession() {
   if (refreshInFlight) return refreshInFlight;
   const refreshToken = currentRefreshToken();
-  if (!refreshToken) throw new ApiError(401, 'INVALID_SESSION', 'انتهت جلسة الإدارة');
+  if (!refreshToken) throw new ApiError(401, 'INVALID_SESSION', translate(getActiveLocale(), 'انتهت الجلسة. سجّل الدخول مجددًا.'));
 
   refreshInFlight = (async () => {
     const response = await send('/api/v1/admin/auth/refresh', {

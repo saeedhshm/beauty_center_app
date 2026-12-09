@@ -1,10 +1,73 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamsa_catalog/lamsa_catalog.dart';
 import 'package:lamsa_expert/src/availability_screen.dart';
 import 'package:lamsa_localization/lamsa_localization.dart';
+import 'package:lamsa_networking/lamsa_networking.dart';
 
 void main() {
+  testWidgets('conflicting save restores the server schedule', (tester) async {
+    final gateway = _AvailabilityGateway(
+      weeklyValue: const [
+        WeeklySlot(dayOfWeek: 1, startTime: '09:00', endTime: '12:00'),
+      ],
+    )..rejectSave = true;
+    await tester.pumpWidget(
+      _app(ExpertAvailabilityScreen(availability: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('interval-delete-1-0')));
+    final scrollable = find.byType(Scrollable).first;
+    final save = find.byKey(const ValueKey('availability-save'));
+    await tester.scrollUntilVisible(save, 300, scrollable: scrollable);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final message = find.text(
+      'تغيرت البيانات على الخادم. أُعيد تحميل الحالة الحالية.',
+    );
+    await tester.scrollUntilVisible(message, -300, scrollable: scrollable);
+    expect(message, findsOneWidget);
+    expect(find.text('09:00 – 12:00'), findsOneWidget);
+    expect(find.text('حُفظ الجدول من الخادم'), findsNothing);
+  });
+  testWidgets('a late refresh cannot replace a newer saved week', (
+    tester,
+  ) async {
+    const original = [
+      WeeklySlot(dayOfWeek: 1, startTime: '09:00', endTime: '12:00'),
+    ];
+    final gateway = _AvailabilityGateway(weeklyValue: original);
+    await tester.pumpWidget(
+      _app(ExpertAvailabilityScreen(availability: gateway)),
+    );
+    await tester.pumpAndSettle();
+    final pending = Completer<List<WeeklySlot>>();
+    gateway.pendingWeek = pending;
+    final refresh = tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .onRefresh();
+    await tester.tap(find.byKey(const ValueKey('interval-delete-1-0')));
+    final save = find.byKey(const ValueKey('availability-save'));
+    await tester.scrollUntilVisible(
+      save,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(gateway.saved, isEmpty);
+    pending.complete(original);
+    await refresh;
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('interval-add-1')),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('09:00 – 12:00'), findsNothing);
+  });
   testWidgets('weekly schedule renders ISO days and saves through the server', (
     tester,
   ) async {
@@ -69,6 +132,7 @@ void main() {
   });
 
   testWidgets('full-day exception is created and listed', (tester) async {
+    final date = cairoDateOf(DateTime.now().add(const Duration(days: 2)));
     final gateway = _AvailabilityGateway(weeklyValue: const []);
     await tester.pumpWidget(
       _app(ExpertAvailabilityScreen(availability: gateway)),
@@ -90,16 +154,13 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('exception-add')));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('exception-date')),
-      '2026-10-20',
-    );
+    await tester.enterText(find.byKey(const ValueKey('exception-date')), date);
     await tester.tap(find.text('إضافة استثناء').last);
     await tester.pumpAndSettle();
 
-    expect(gateway.addedDate, '2026-10-20');
+    expect(gateway.addedDate, date);
     expect(gateway.addedStart, isNull);
-    expect(find.text('2026-10-20'), findsOneWidget);
+    expect(find.text(date), findsOneWidget);
   });
 
   Future<void> openExceptionDialog(WidgetTester tester) async {
@@ -331,16 +392,26 @@ class _AvailabilityGateway implements AvailabilityGateway {
   _AvailabilityGateway({required this.weeklyValue});
 
   final List<WeeklySlot> weeklyValue;
+  Completer<List<WeeklySlot>>? pendingWeek;
   List<WeeklySlot>? saved;
+  bool rejectSave = false;
   String? addedDate;
   String? addedStart;
   String? addedEnd;
 
   @override
-  Future<List<WeeklySlot>> weekly() async => weeklyValue;
+  Future<List<WeeklySlot>> weekly() async =>
+      pendingWeek == null ? weeklyValue : await pendingWeek!.future;
 
   @override
   Future<List<WeeklySlot>> replaceWeekly(List<WeeklySlot> slots) async {
+    if (rejectSave) {
+      throw const ApiFailure(
+        kind: ApiFailureKind.conflict,
+        code: 'CONFLICT',
+        message: 'Conflict',
+      );
+    }
     saved = slots;
     return slots;
   }

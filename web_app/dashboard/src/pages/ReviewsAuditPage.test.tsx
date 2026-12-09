@@ -43,7 +43,7 @@ describe('Reviews read-only flow (mocked API responses, labeled)', () => {
     expect(screen.getByRole('link', { name: 'الحجز' }).getAttribute('href')).toBe(`/bookings/${reviewRow.bookingId}`);
     await user.click(screen.getByLabelText('الدرجة'));
     const options = await screen.findAllByRole('option');
-    const fiveStar = options.find((option) => option.textContent === '5 نجوم');
+    const fiveStar = options.find((option) => option.textContent === '5 من 5');
     expect(fiveStar).toBeDefined();
     await user.click(fiveStar!);
     await screen.findByText('خدمة ممتازة');
@@ -57,13 +57,14 @@ describe('Reviews read-only flow (mocked API responses, labeled)', () => {
         <Routes><Route path="/reviews" element={<ReviewsPage />} /></Routes>
       </RouterShell>,
     );
-    expect(await screen.findByText('لا توجد تقييمات بهذه الفلاتر')).toBeInTheDocument();
+    expect(await screen.findByText('لا توجد تقييمات تطابق البحث')).toBeInTheDocument();
   });
 });
 
 const auditRow = {
   id: 'eeeeeeee-ffff-0000-1111-222222222222',
   actorId: 'ffffffff-0000-1111-2222-333333333333',
+  actorName: 'مدير تجريبي',
   action: 'payment.refunded',
   resourceType: 'payment',
   resourceId: '99999999-0000-1111-2222-333333333333',
@@ -80,6 +81,22 @@ const bookingAuditRow = {
 };
 
 describe('Audit log flow (mocked API responses, labeled)', () => {
+  it.each([
+    ['ar', 'من «معطّل» إلى «مفعّل»', 'لا توجد تفاصيل إضافية للعرض.'],
+    ['en', 'From “Inactive” to “Enabled”', 'No additional details to display.'],
+  ] as const)('describes audit changes in %s without exposing the payload', async (locale, change, empty) => {
+    const items = [
+      { ...auditRow, action: 'city.updated', resourceType: 'city', resourceId: '123', cityName: 'القاهرة', details: { after: { isActive: true, name: 'Test City' }, before: { isActive: false, name: 'Test City' } } },
+      { ...bookingAuditRow, details: {} },
+    ];
+    stubFetch(async () => json({ data: { items, pagination: { page: 1, limit: 20, hasNext: false } } }));
+    render(<RouterShell initialPath="/audit" locale={locale}><AuditPage /></RouterShell>);
+    expect(await screen.findByText(change)).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'القاهرة' })).toBeInTheDocument();
+    expect(screen.getByText(empty)).toBeInTheDocument();
+    expect(screen.queryByText(/isActive|Test City/)).not.toBeInTheDocument();
+  });
+
   it('filters server-side and links known resources without leaking details shape', async () => {
     const calls: string[] = [];
     stubFetch(async (path) => {
@@ -92,18 +109,31 @@ describe('Audit log flow (mocked API responses, labeled)', () => {
         <Routes><Route path="/audit" element={<AuditPage />} /></Routes>
       </RouterShell>,
     );
-    expect(await screen.findByText('payment.refunded')).toBeInTheDocument();
-    expect(screen.getByText('booking.cancelled')).toBeInTheDocument();
-    // Unknown resource kinds render an id, never a guessed link.
-    expect(screen.getAllByRole('link', { name: 'فتح المورد' })).toHaveLength(1);
-    await user.click(screen.getByLabelText('نوع المورد'));
+    expect(await screen.findByText('ردّ مبلغ')).toBeInTheDocument();
+    expect(screen.getAllByText('بواسطة: مدير تجريبي')).toHaveLength(2);
+    expect(screen.queryByText(/payment\.refunded|booking\.cancelled|ffffffff/)).not.toBeInTheDocument();
+    expect(screen.getByText('إلغاء حجز')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'عرض السجل' }).map(link => link.getAttribute('href')))
+      .toEqual([`/payments/${auditRow.resourceId}`, `/bookings/${bookingAuditRow.resourceId}`]);
+    await user.click(screen.getByLabelText('نوع السجل'));
     const options = await screen.findAllByRole('option');
-    const bookingOption = options.find((option) => option.textContent === 'booking');
+    const bookingOption = options.find((option) => option.textContent === 'الحجز');
     expect(bookingOption).toBeDefined();
     await user.click(bookingOption!);
-    await screen.findByText('payment.refunded');
+    await screen.findByText('ردّ مبلغ');
     expect(calls.some((call) => call.includes('resourceType=booking'))).toBe(true);
   });
+
+  it.each([['ar', 'إعدادات سياسة الحجز', 'عرض الإعدادات'], ['en', 'Booking policy settings', 'View settings']] as const)(
+    'labels the booking policy resource in %s without printing its internal key', async (locale, label, link) => {
+      const row = { ...auditRow, action: 'settings.updated', resourceType: 'settings', resourceId: 'booking_policy' };
+      stubFetch(async () => json({ data: { items: [row], pagination: { page: 1, limit: 20, hasNext: false } } }));
+      render(<RouterShell initialPath="/audit" locale={locale}><AuditPage /></RouterShell>);
+      expect(await screen.findByText(label)).toBeInTheDocument();
+      expect(screen.queryByText(/booking_/)).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: link })).toHaveAttribute('href', '/settings');
+    },
+  );
 
   it('shows the empty state for unmatched filters', async () => {
     stubFetch(async () => json({ data: { items: [], pagination: { page: 1, limit: 20, hasNext: false } }, requestId: 'r' }));
@@ -112,6 +142,6 @@ describe('Audit log flow (mocked API responses, labeled)', () => {
         <Routes><Route path="/audit" element={<AuditPage />} /></Routes>
       </RouterShell>,
     );
-    expect(await screen.findByText('لا توجد سجلات بهذه الفلاتر')).toBeInTheDocument();
+    expect(await screen.findByText('لا توجد إجراءات تطابق البحث')).toBeInTheDocument();
   });
 });

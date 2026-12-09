@@ -49,6 +49,24 @@ function stubFetch(handler: (path: string, init?: RequestInit) => Promise<Respon
 }
 
 describe('Bookings operations flow (mocked API responses, labeled)', () => {
+  for (const locale of ['ar', 'en'] as const) {
+    it(`uses the snapshot zone in the list and detail (${locale})`, async () => {
+      const historic = { ...acceptedBooking, startsAt: '2026-01-15T10:00:00Z', endsAt: '2026-01-15T11:00:00Z', timeZone: 'Asia/Riyadh' };
+      const cairo = { ...historic, id: acceptedBooking.customerId, timeZone: 'Africa/Cairo' };
+      stubFetch(async (path) => json({ data: path.endsWith(bookingId) ? historic : { items: [historic, cairo], pagination: { page: 1, limit: 20, hasNext: false } } }));
+      render(<RouterShell locale={locale} initialPath="/bookings"><Routes>
+        <Route path="/bookings" element={<BookingsPage />} /><Route path="/bookings/:id" element={<BookingDetailPage />} />
+      </Routes></RouterShell>);
+      const formatted = (timeZone: string) => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+        timeZone, dateStyle: 'medium', timeStyle: 'short',
+      }).format(new Date(historic.startsAt));
+      for (const zone of ['Asia/Riyadh', 'Africa/Cairo']) {
+        expect(await screen.findByText(`${formatted(zone)} (${zone})`)).toBeInTheDocument();
+      }
+      await userEvent.click(screen.getAllByRole('link')[0]!);
+      expect(await screen.findByText((text) => text.includes(formatted(historic.timeZone)) && text.includes('Asia/Riyadh') && !text.includes(' - '))).toBeInTheDocument();
+    });
+  }
   it('lists bookings with server snapshots and opens the detail file', async () => {
     stubFetch(async () => json({
       data: { items: [acceptedBooking], pagination: { page: 1, limit: 20, hasNext: false } },
@@ -63,8 +81,8 @@ describe('Bookings operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText(/٣٠٠٫٥٠/)).toBeInTheDocument();
-    expect(screen.getAllByText('مقبول بانتظار الدفع').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/لقطات تاريخية من الخادم/)).toBeInTheDocument();
+    expect(screen.getAllByText('مقبول، بانتظار الدفع').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/المواعيد بالتوقيت المعتمد عند إنشائه/)).toBeInTheDocument();
   });
 
   it('cancels an accepted booking behind confirmation and refetches the file', async () => {
@@ -93,10 +111,10 @@ describe('Bookings operations flow (mocked API responses, labeled)', () => {
         <Routes><Route path="/bookings/:id" element={<BookingDetailPage />} /></Routes>
       </RouterShell>,
     );
-    expect((await screen.findAllByText('مقبول بانتظار الدفع')).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText('مقبول، بانتظار الدفع')).length).toBeGreaterThanOrEqual(1);
     await user.click(screen.getByRole('button', { name: 'إلغاء الحجز' }));
     await user.click(screen.getByRole('button', { name: 'تأكيد الإلغاء' }));
-    await waitFor(() => expect(screen.getByText('ملغي')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('ملغى')).toBeInTheDocument());
     expect(screen.getByText(/اختبار/)).toBeInTheDocument();
   });
 
@@ -123,10 +141,10 @@ describe('Bookings operations flow (mocked API responses, labeled)', () => {
         <Routes><Route path="/bookings/:id" element={<BookingDetailPage />} /></Routes>
       </RouterShell>,
     );
-    expect((await screen.findAllByText('مقبول بانتظار الدفع')).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText('مقبول، بانتظار الدفع')).length).toBeGreaterThanOrEqual(1);
     await user.click(screen.getByRole('button', { name: 'إلغاء الحجز' }));
     await user.click(screen.getByRole('button', { name: 'تأكيد الإلغاء' }));
-    expect(await screen.findByText(/تغيرت الحالة قبل تنفيذ الأمر/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('ملغي')).toBeInTheDocument());
+    expect(await screen.findByText(/تغيّرت الحالة. حدّث الصفحة/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('ملغى')).toBeInTheDocument());
   });
 });

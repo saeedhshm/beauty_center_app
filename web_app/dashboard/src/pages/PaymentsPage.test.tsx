@@ -62,7 +62,7 @@ describe('Payments operations flow (mocked API responses, labeled)', () => {
         </Routes>
       </RouterShell>,
     );
-    expect(await screen.findByText(/وضع Demo للمحاكاة فقط/)).toBeInTheDocument();
+    expect(await screen.findByText(/الدفع تجريبي.*دون تحصيل أموال حقيقية/)).toBeInTheDocument();
     expect(await screen.findByText(/٣٠٠٫٥٠/)).toBeInTheDocument();
     expect(screen.getByText('بانتظار الدفع')).toBeInTheDocument();
   });
@@ -86,9 +86,9 @@ describe('Payments operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText('مدفوعة')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'استرجاع كامل' }));
-    expect(await screen.findByText(/سيُسجل الاسترجاع بعد تأكيد الخادم فقط/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'تأكيد الاسترجاع' }));
+    await user.click(screen.getByRole('button', { name: 'ردّ المبلغ كاملًا' }));
+    expect(await screen.findByText(/قد يؤدي ردّ المبلغ إلى إلغاء الحجز/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'تأكيد ردّ المبلغ' }));
     await waitFor(() => expect(screen.getByText('مستردة')).toBeInTheDocument());
   });
 
@@ -108,9 +108,9 @@ describe('Payments operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText('مدفوعة')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'استرجاع كامل' }));
-    await user.click(screen.getByRole('button', { name: 'تأكيد الاسترجاع' }));
-    expect(await screen.findByText(/مربوط بتحويل مسجل/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'ردّ المبلغ كاملًا' }));
+    await user.click(screen.getByRole('button', { name: 'تأكيد ردّ المبلغ' }));
+    expect(await screen.findByText(/مُدرج في تحويل مسجّل/)).toBeInTheDocument();
     expect(screen.getByText('مدفوعة')).toBeInTheDocument();
   });
 
@@ -129,9 +129,9 @@ describe('Payments operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText('مدفوعة')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'استرجاع كامل' }));
-    await user.click(screen.getByRole('button', { name: 'تأكيد الاسترجاع' }));
-    expect(await screen.findByText(/تعذر|فشل|خطأ/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'ردّ المبلغ كاملًا' }));
+    await user.click(screen.getByRole('button', { name: 'تأكيد ردّ المبلغ' }));
+    expect(await screen.findByText('تعذّر التحقق من ردّ المبلغ. راجع حالة الدفعة قبل إعادة المحاولة.')).toBeInTheDocument();
     expect(screen.getByText('مدفوعة')).toBeInTheDocument();
     expect(screen.queryByText('مستردة')).not.toBeInTheDocument();
   });

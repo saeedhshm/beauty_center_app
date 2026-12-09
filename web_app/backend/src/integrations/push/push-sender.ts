@@ -4,7 +4,7 @@ export interface PushMessage {
   tokens: string[];
   title: string;
   body: string;
-  /** Booking id only. Addresses, phones and amounts never reach a push provider. */
+  /** Booking reference and event type only; no addresses, phones or amounts. */
   data?: Record<string, string>;
 }
 

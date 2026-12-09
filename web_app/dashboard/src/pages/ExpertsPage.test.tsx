@@ -77,7 +77,7 @@ describe('Experts review flow (mocked API responses, labeled)', () => {
     );
     expect(await screen.findByText('بانتظار الاعتماد')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'اعتماد' }));
-    expect(await screen.findByText(/سيؤدي الاعتماد إلى إظهار الخبيرة/)).toBeInTheDocument();
+    expect(await screen.findByText(/بعد الاعتماد، يظهر ملف الخبيرة/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تأكيد' }));
     await waitFor(() => expect(screen.getByText('معتمدة')).toBeInTheDocument());
   });
@@ -94,8 +94,8 @@ describe('Experts review flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText('بانتظار الاعتماد')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'تعليق' }));
+    await user.click(screen.getByRole('button', { name: 'إيقاف الخبيرة' }));
     await user.click(screen.getByRole('button', { name: 'تأكيد' }));
-    expect(await screen.findByText(/تغيرت الحالة قبل تنفيذ الأمر/)).toBeInTheDocument();
+    expect(await screen.findByText(/تغيّرت الحالة. حدّث الصفحة/)).toBeInTheDocument();
   });
 });

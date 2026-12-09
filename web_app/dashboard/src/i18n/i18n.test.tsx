@@ -4,7 +4,8 @@ import { Button, Typography, useTheme } from '@mui/material';
 import { describe, expect, it } from 'vitest';
 import { AppProviders } from '../app/AppProviders';
 import { formatDateTime, formatMoney } from '../fmt/format';
-import { hasEnglishTranslation, LOCALE_STORAGE_KEY, useI18n } from './i18n';
+import { useI18n } from './i18n';
+import { hasEnglishTranslation, LOCALE_STORAGE_KEY } from './translations';
 
 const interfaceSources = import.meta.glob('../{app,auth,components,layout,pages}/**/*.tsx', {
   eager: true,

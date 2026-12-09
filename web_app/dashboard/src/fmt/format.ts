@@ -1,6 +1,6 @@
 import type { ApprovalStatus, BookingStatus } from '../api/types';
 import type { PaymentStatus } from '../api/payments';
-import { getActiveLocale, translate, type Locale } from '../i18n/i18n';
+import { getActiveLocale, translate, type Locale } from '../i18n/translations';
 
 function intlLocale(locale: Locale): string {
   return locale === 'ar' ? 'ar-EG' : 'en-GB';
@@ -23,13 +23,13 @@ export function formatCommissionRate(rate: string): string {
   return new Intl.NumberFormat(intlLocale(getActiveLocale()), { style: 'percent', maximumFractionDigits: 4 }).format(numeric / 100);
 }
 
-/** Stored instants are rendered in Africa/Cairo regardless of device settings. */
-export function formatDateTime(iso: string | null): string {
+/** Booking snapshots specify their zone; operational dates use Cairo. */
+export function formatDateTime(iso: string | null, timeZone = 'Africa/Cairo'): string {
   if (!iso) return '—';
   const time = Date.parse(iso);
   if (Number.isNaN(time)) return iso;
   return new Intl.DateTimeFormat(intlLocale(getActiveLocale()), {
-    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo',
+    dateStyle: 'medium', timeStyle: 'short', timeZone,
   }).format(new Date(time));
 }
 
@@ -43,13 +43,13 @@ export function formatDate(iso: string | null): string {
 }
 
 const bookingStatusLabels: Record<BookingStatus, string> = {
-  pending: 'بانتظار الخبيرة',
-  accepted: 'مقبول بانتظار الدفع',
-  confirmed: 'مؤكد مدفوع',
+  pending: 'بانتظار قبول الخبيرة',
+  accepted: 'مقبول، بانتظار الدفع',
+  confirmed: 'مؤكد ومدفوع',
   completed: 'مكتمل',
   rejected: 'مرفوض',
-  cancelled: 'ملغي',
-  expired: 'منتهي المهلة',
+  cancelled: 'ملغى',
+  expired: 'انتهت المهلة',
 };
 
 export const BOOKING_STATUS_LABELS = new Proxy(bookingStatusLabels, {
@@ -59,7 +59,7 @@ export const BOOKING_STATUS_LABELS = new Proxy(bookingStatusLabels, {
 const approvalStatusLabels: Record<ApprovalStatus, string> = {
   pending: 'بانتظار الاعتماد',
   approved: 'معتمدة',
-  suspended: 'معلقة',
+  suspended: 'موقوفة',
 };
 
 export const APPROVAL_STATUS_LABELS = new Proxy(approvalStatusLabels, {
@@ -143,25 +143,25 @@ export function describeApiError(code: string | undefined, fallback: string): st
   const locale = getActiveLocale();
   switch (code) {
     case 'BOOKING_EXPIRED':
-      return translate(locale, 'انتهت مهلة الحجز. أعيدي تحميل التفاصيل لعرض الحالة الحالية.');
+      return translate(locale, 'انتهت مهلة الحجز. حدّث الصفحة للاطّلاع على حالته.');
     case 'BOOKING_ALREADY_PAID_OUT':
-      return translate(locale, 'أحد الحجوزات مربوط بتحويل سابق. أعيدي التحميل لعرض الحالة الحالية.');
+      return translate(locale, 'أحد الحجوزات مُدرج بالفعل في تحويل آخر. حدّث الصفحة لمراجعة التحويلات.');
     case 'BOOKING_IN_PAYOUT':
-      return translate(locale, 'الحجز مربوط بتحويل مسجل. عالجي التحويل تشغيليًا أولًا.');
+      return translate(locale, 'الحجز مُدرج في تحويل مسجّل. راجع التحويل قبل المتابعة.');
     case 'AMOUNT_MISMATCH':
-      return translate(locale, 'مبلغ حدث الدفع لا يطابق السجل. راجعي التفاصيل قبل أي إجراء.');
+      return translate(locale, 'مبلغ الدفعة لا يطابق المبلغ المسجّل. راجع تفاصيل الدفعة قبل المتابعة.');
     case 'INVALID_TRANSITION':
-      return translate(locale, 'تغيرت الحالة قبل تنفيذ الأمر. أعيدي التحميل ثم حاولي مجددًا.');
+      return translate(locale, 'تغيّرت الحالة. حدّث الصفحة قبل المحاولة مجددًا.');
     case 'SLOT_TAKEN':
-      return translate(locale, 'أصبح الموعد مشغولًا. أعيدي التحميل لعرض الحالة الحالية.');
+      return translate(locale, 'لم يعد الموعد متاحًا. حدّث الصفحة للاطّلاع على حالة الحجز.');
     case 'EXPERT_NOT_APPROVED':
-      return translate(locale, 'الخبيرة غير معتمدة حاليًا. راجعي حالة الاعتماد أولًا.');
+      return translate(locale, 'لم تُعتمد الخبيرة حاليًا. راجع حالة اعتمادها.');
     case 'PAYMENT_ALREADY_SETTLED':
-      return translate(locale, 'سُجل دفع لهذا الحجز مسبقًا. أعيدي التحميل لعرض الحالة الحالية.');
+      return translate(locale, 'سُجّلت دفعة لهذا الحجز بالفعل. حدّث الصفحة للاطّلاع على حالتها.');
     case 'CITY_IN_USE':
-      return translate(locale, 'لا يمكن حذف مدينة مرتبطة بمستخدمين أو عناوين أو حجوزات. عطّليها بدلًا من حذفها.');
+      return translate(locale, 'هذه المدينة مرتبطة بحسابات أو عناوين أو حجوزات. يمكنك تعطيلها، لكن لا يمكن حذفها.');
     case 'CITY_MUST_BE_INACTIVE':
-      return translate(locale, 'عطّلي المدينة أولًا قبل محاولة حذفها.');
+      return translate(locale, 'يجب تعطيل المدينة قبل حذفها.');
     case 'LAUNCH_CITY_PROTECTED':
       return translate(locale, 'لا يمكن حذف مدينة الإطلاق.');
     default:

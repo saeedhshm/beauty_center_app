@@ -48,7 +48,7 @@ export function PaymentsPage() {
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <PageHeader
         title={t('المدفوعات')}
-        subtitle={t('وضع Demo للمحاكاة فقط؛ لا توجد تحصيلات حقيقية. المبالغ لقطات من الخادم.')}
+        subtitle={t('الدفع تجريبي. تعرض هذه الصفحة محاولات الدفع دون تحصيل أموال حقيقية.')}
         actions={<Button component={RouterLink} to="/payouts">{t('المستحقات والتحويلات')}</Button>}
       />
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
@@ -79,7 +79,7 @@ export function PaymentsPage() {
       {query.isLoading && <LoadingState label={t('جارٍ تحميل المدفوعات')} />}
       {query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && query.data.items.length === 0 && (
-        <EmptyState title={t('لا توجد مدفوعات بهذه الفلاتر')} hint={t('غيّري الفلاتر أو انتظري محاولات دفع جديدة.')} />
+        <EmptyState title={t('لا توجد مدفوعات تطابق البحث')} hint={t('غيّر خيارات البحث لعرض مدفوعات أخرى.')} />
       )}
       {query.data && query.data.items.length > 0 && (
         <Paper elevation={0}>
@@ -123,7 +123,7 @@ export function PaymentsPage() {
       )}
       <Box sx={{ mt: 2 }}>
         <Typography variant="caption" color="text.secondary">
-          {t('نجاح شاشة الدفع ليس دليل تحصيل؛ التأكيد يتم عبر Webhook موثوق فقط.')}
+          {t('تتغير حالة الدفعة بعد التحقق من نتيجة الدفع، وليس بمجرد إغلاق شاشة الدفع.')}
         </Typography>
       </Box>
     </Container>

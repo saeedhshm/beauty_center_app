@@ -40,7 +40,7 @@ export function PaymentDetailPage() {
         setActionError(describeApiError(cause.code, cause.message));
         void queryClient.invalidateQueries({ queryKey: ['admin-payment', id] });
       } else {
-        setActionError(cause instanceof ApiError ? describeApiError(cause.code, cause.message) : t('تعذر تنفيذ الاسترجاع.'));
+      setActionError(cause instanceof ApiError ? describeApiError(cause.code, cause.message) : t('تعذّر التحقق من ردّ المبلغ. راجع حالة الدفعة قبل إعادة المحاولة.'));
       }
     },
   });
@@ -63,10 +63,10 @@ export function PaymentDetailPage() {
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}>
               <Box>
                 <Typography variant="h5" component="h2">{formatMoney(payment.amount, payment.currency)}</Typography>
-                 <Typography color="text.secondary">{t('المزود')}: {payment.provider} (Demo) · {t('المرجع')}: <span dir="ltr">{payment.providerRef ?? '—'}</span></Typography>
+                 <Typography color="text.secondary">{t('المزود')}: {payment.provider === 'demo' ? t('بوابة الدفع التجريبية') : payment.provider} · {t('المرجع')}: <bdi>{payment.providerRef ?? '—'}</bdi></Typography>
                  {payment.failureReason && <Typography color="error">{t('سبب الفشل')}: {payment.failureReason}</Typography>}
                 {payment.status === 'refunded' && (
-                   <Typography>{t('مسترد بالكامل')}: {formatMoney(payment.refundedAmount, payment.currency)} {t('في')} {formatDateTime(payment.refundedAt)}</Typography>
+                   <Typography>{t('رُدّ المبلغ بالكامل')}: {formatMoney(payment.refundedAmount, payment.currency)} {t('في')} {formatDateTime(payment.refundedAt)}</Typography>
                 )}
               </Box>
               <Chip color={paymentStatusTone(payment.status)} label={PAYMENT_STATUS_LABELS[payment.status]} />
@@ -94,16 +94,16 @@ export function PaymentDetailPage() {
           </Paper>
 
           <Paper elevation={0} sx={{ p: 3 }}>
-             <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('الاسترجاع الإداري')}</Typography>
+             <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('ردّ المبلغ')}</Typography>
             <Typography color="text.secondary" sx={{ mb: 2 }}>
-               {t('استرجاع كامل فقط ضمن السياسة المؤقتة الحالية، وبعد تأكيد الخادم فقط. الاسترجاع الجزئي وبعد الإكمال أو الصرف غير معتمدين.')}
+               {t('يمكن ردّ المبلغ كاملًا فقط، وقبل إكمال الحجز أو صرف مستحقاته. لا يتاح ردّ جزء من المبلغ.')}
             </Typography>
             <Button variant="outlined" color="error" disabled={!canRefund || mutation.isPending} onClick={() => setConfirmOpen(true)}>
-               {t('استرجاع كامل')}
+               {t('ردّ المبلغ كاملًا')}
             </Button>
             {!canRefund && (
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                 {t('الاسترجاع متاح للدفعات بحالة مدفوعة فقط.')}
+                 {t('لا يمكن ردّ المبلغ إلا إذا كانت الدفعة مدفوعة.')}
               </Typography>
             )}
           </Paper>
@@ -111,13 +111,13 @@ export function PaymentDetailPage() {
       )}
        {!query.isLoading && !query.error && !detail && <EmptyState title={t('الدفعة غير موجودة')} />}
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} aria-labelledby="payment-refund-title">
-         <DialogTitle id="payment-refund-title">{t('تأكيد الاسترجاع الكامل')}</DialogTitle>
+         <DialogTitle id="payment-refund-title">{t('تأكيد ردّ المبلغ كاملًا')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
-             {t('سيُسجل الاسترجاع بعد تأكيد الخادم فقط، وقد يُلغى الحجز المؤكد المرتبط. لا تعتبري المبلغ مستردًا قبل ذلك.')}
+             {t('قد يؤدي ردّ المبلغ إلى إلغاء الحجز المؤكد المرتبط به. بعد التأكيد، تحقّق من حالة الدفعة والحجز.')}
           </DialogContentText>
           <TextField
-             label={t('سبب الاسترجاع (اختياري)')}
+             label={t('سبب ردّ المبلغ (اختياري)')}
             fullWidth
             multiline
             rows={2}
@@ -128,7 +128,7 @@ export function PaymentDetailPage() {
         </DialogContent>
         <DialogActions>
            <Button onClick={() => setConfirmOpen(false)}>{t('تراجع')}</Button>
-           <Button variant="contained" color="error" disabled={mutation.isPending} onClick={() => mutation.mutate()}>{t('تأكيد الاسترجاع')}</Button>
+           <Button variant="contained" color="error" disabled={mutation.isPending} onClick={() => mutation.mutate()}>{t('تأكيد ردّ المبلغ')}</Button>
         </DialogActions>
       </Dialog>
     </Container>

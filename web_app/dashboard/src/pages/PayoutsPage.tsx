@@ -42,7 +42,7 @@ export function PayoutsPage() {
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <PageHeader
         title={t('المستحقات والتحويلات')}
-        subtitle={t('المبالغ محسوبة على الخادم. التسجيل اليدوي توثيق تشغيلي وليس تحويلًا مصرفيًا آليًا.')}
+        subtitle={t('تُحسب مستحقات الخبيرة من حجوزاتها المؤهلة. تسجيل التحويل هنا لا ينقل أموالًا إلى حسابها البنكي.')}
         actions={<Button component={RouterLink} to="/payouts/new">{t('تحويل جديد')}</Button>}
       />
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
@@ -59,14 +59,14 @@ export function PayoutsPage() {
           >
             <MenuItem value="">{t('الكل')}</MenuItem>
             <MenuItem value="true">{t('محوّلة')}</MenuItem>
-            <MenuItem value="false">{t('مسجلة بانتظار التحويل')}</MenuItem>
+            <MenuItem value="false">{t('بانتظار التحويل')}</MenuItem>
           </Select>
         </FormControl>
       </Stack>
       {query.isLoading && <LoadingState label={t('جارٍ تحميل التحويلات')} />}
       {query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && query.data.items.length === 0 && (
-        <EmptyState title={t('لا توجد تحويلات بهذا الفلتر')} hint={t('أنشئي تحويلًا من الحجوزات المؤهلة.')} />
+        <EmptyState title={t('لا توجد تحويلات بالحالة المحددة')} hint={t('يمكن إنشاء تحويل للحجوزات المؤهلة.')} />
       )}
       {query.data && query.data.items.length > 0 && (
         <Paper elevation={0}>

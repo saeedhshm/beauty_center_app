@@ -13,6 +13,13 @@ import { BOOKING_STATUS_LABELS } from '../fmt/format';
 import { useI18n } from '../i18n/i18n';
 
 const PAGE_SIZE = 20;
+const eventNames: Record<string, string> = {
+  booking_requested: 'طلب حجز جديد', booking_accepted: 'قبول حجز',
+  booking_rejected: 'رفض حجز', booking_cancelled: 'إلغاء حجز',
+  booking_confirmed: 'تأكيد حجز', booking_completed: 'اكتمال حجز',
+  booking_expired: 'انتهاء مهلة حجز', payment_refunded: 'ردّ مبلغ',
+  payment_failed: 'تعذّر الدفع', review_received: 'تقييم جديد',
+};
 
 export function OperationsPage() {
   const { t } = useI18n();
@@ -44,28 +51,28 @@ export function OperationsPage() {
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <PageHeader
          title={t('التشغيل')}
-         subtitle={t('مراجعة يدوية فقط؛ لا تأكيد تلقائي ولا إرسال من طلب HTTP.')}
+         subtitle={t('راجع الإشعارات التي تعذّر إرسالها والدفعات التي لم يتأكد حجزها.')}
       />
       {(failedCount > 0 || lateCount > 0) && (
         <Alert severity="warning" sx={{ mb: 3 }}>
-           {t('عناصر تحتاج تدخلًا: {{failed}} تسليمات فاشلة و{{late}} مدفوعات متأخرة بانتظار التسوية.', { failed: failedCount, late: lateCount })}
+           {t('تحتاج النتائج المعروضة إلى مراجعة. إشعارات تعذّر إرسالها: {{failed}}. دفعات متأخرة: {{late}}.', { failed: failedCount, late: lateCount })}
         </Alert>
       )}
       {actionError && <Alert severity="warning" onClose={() => setActionError(null)} sx={{ mb: 2 }}>{actionError}</Alert>}
 
       <Paper elevation={0} sx={{ p: 3, mb: 3 }}>
-         <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('التسليمات الفاشلة')}</Typography>
+         <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('إشعارات تعذّر إرسالها')}</Typography>
         <Typography color="text.secondary" sx={{ mb: 2 }}>
-           {t('إعادة المحاولة تعيد الصف إلى الدورة بميزانية جديدة وتُسجل تدقيقيًا؛ التسليم نفسه يتم في الـWorker.')}
+           {t('تعيد المحاولة الإشعار إلى قائمة الإرسال. قد يستغرق إرساله بعض الوقت، وتُحفظ المحاولة في سجل التدقيق.')}
         </Typography>
-         {outboxQuery.isLoading && <LoadingState label={t('جارٍ تحميل التسليمات')} />}
+         {outboxQuery.isLoading && <LoadingState label={t('جارٍ تحميل الإشعارات')} />}
         {outboxQuery.error && <ErrorState error={outboxQuery.error} onRetry={() => void outboxQuery.refetch()} />}
         {outboxQuery.data && outboxQuery.data.items.length === 0 && (
-           <EmptyState title={t('لا توجد تسليمات فاشلة')} hint={t('كل الطابور يُسلَّم أو قيد المحاولة.')} />
+           <EmptyState title={t('لا توجد إشعارات تعذّر إرسالها')} hint={t('لا توجد إشعارات تحتاج إلى إعادة المحاولة الآن.')} />
         )}
         {outboxQuery.data && outboxQuery.data.items.length > 0 && (
           <TableContainer sx={{ overflowX: 'auto' }}>
-             <Table aria-label={t('التسليمات الفاشلة')}>
+             <Table aria-label={t('إشعارات تعذّر إرسالها')}>
               <TableHead>
                 <TableRow>
                    <TableCell>{t('الحدث')}</TableCell>
@@ -79,7 +86,7 @@ export function OperationsPage() {
                 {outboxQuery.data.items.map((row) => (
                   <TableRow key={row.id} hover>
                     <TableCell>
-                      <Typography sx={{ fontWeight: 700 }} dir="ltr" align="right">{row.type}</Typography>
+                      <Typography sx={{ fontWeight: 700 }}>{t(eventNames[row.type] ?? row.type)}</Typography>
                       <Typography variant="caption" color="text.secondary">{formatDateTime(row.createdAt)}</Typography>
                     </TableCell>
                     <TableCell>{row.attempts}</TableCell>
@@ -105,9 +112,9 @@ export function OperationsPage() {
       <Paper elevation={0} sx={{ p: 3 }}>
          <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('المدفوعات المتأخرة')}</Typography>
         <Typography color="text.secondary" sx={{ mb: 2 }}>
-           {t('دفعات مسجلة دون تأكيد الحجز؛ للمراجعة والتسوية المعتمدة لاحقًا، وليست للتأكيد اليدوي من هنا.')}
+           {t('سُجّلت هذه الدفعات دون تأكيد الحجوزات المرتبطة بها. راجع تفاصيل الدفعة؛ لا يمكن تأكيد الحجز من هذه الصفحة.')}
         </Typography>
-         {lateQuery.isLoading && <LoadingState label={t('جارٍ تحميل المتأخرات')} />}
+         {lateQuery.isLoading && <LoadingState label={t('جارٍ تحميل المدفوعات المتأخرة')} />}
         {lateQuery.error && <ErrorState error={lateQuery.error} onRetry={() => void lateQuery.refetch()} />}
         {lateQuery.data && lateQuery.data.items.length === 0 && (
            <EmptyState title={t('لا توجد مدفوعات متأخرة')} />
@@ -140,7 +147,7 @@ export function OperationsPage() {
       <Box sx={{ mt: 2 }}>
         <Divider sx={{ mb: 2 }} />
         <Typography variant="caption" color="text.secondary">
-           {t('التسليم at-least-once: قد تتكرر رسالة أُرسلت ثم تعطل عاملها قبل التسجيل.')}
+           {t('إذا توقّف الإرسال قبل تسجيل نتيجته، فقد يصل الإشعار أكثر من مرة.')}
         </Typography>
       </Box>
     </Container>

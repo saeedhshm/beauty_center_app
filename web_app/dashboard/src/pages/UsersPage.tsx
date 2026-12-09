@@ -63,7 +63,7 @@ export function UsersPage() {
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
-      <PageHeader title={t('الحسابات')} subtitle={t('تعطيل الحسابات يبطل الجلسات ويحفظ التاريخ؛ لا يمكن تعطيل مدير.')} />
+      <PageHeader title={t('الحسابات')} subtitle={t('يؤدي تعطيل الحساب إلى تسجيل الخروج من جميع الأجهزة. تبقى الحجوزات السابقة محفوظة، ولا يمكن تعطيل حساب مدير.')} />
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
         <TextField
           label={t('بحث بالاسم أو الهاتف')}
@@ -100,7 +100,7 @@ export function UsersPage() {
       {query.isLoading && <LoadingState label={t('جارٍ تحميل الحسابات')} />}
       {query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && query.data.items.length === 0 && (
-        <EmptyState title={t('لا توجد حسابات بهذا الفلتر')} hint={t('غيّري البحث أو الفلاتر.')} />
+        <EmptyState title={t('لا توجد حسابات تطابق البحث')} hint={t('جرّب اسمًا أو رقم هاتف آخر، أو غيّر خيارات البحث.')} />
       )}
       {query.data && query.data.items.length > 0 && (
         <Paper elevation={0}>
@@ -156,8 +156,8 @@ export function UsersPage() {
         <DialogContent>
           <DialogContentText>
             {decision?.active
-              ? t('سيستعيد {{name}} أهلية الدخول فقط دون تغيير أي بيانات أخرى.', { name: decision?.name ?? '' })
-              : t('سيُبطل هذا كل جلسات {{name}} فورًا مع حفظ تاريخ الحساب والحجوزات.', { name: decision?.name ?? '' })}
+              ? t('سيتمكن {{name}} من تسجيل الدخول مجددًا. لن تتغير بيانات الحساب.', { name: decision?.name ?? '' })
+              : t('سيُسجَّل خروج {{name}} من جميع الأجهزة. ستبقى بيانات الحساب وحجوزاته محفوظة.', { name: decision?.name ?? '' })}
           </DialogContentText>
         </DialogContent>
         <DialogActions>
@@ -170,7 +170,7 @@ export function UsersPage() {
       </Dialog>
       <Box sx={{ mt: 2 }}>
         <Typography variant="caption" color="text.secondary">
-          {t('أرقام الهواتف ظاهرة للمدير في هذا السياق التشغيلي فقط.')}
+          {t('أرقام الهواتف هنا مخصّصة لمراجعة الحسابات.')}
         </Typography>
       </Box>
     </Container>

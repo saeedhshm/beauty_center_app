@@ -94,16 +94,18 @@ void main() {
     expect(find.byKey(const ValueKey('completed-c1')), findsOneWidget);
     expect(find.byKey(const ValueKey('completed-c2')), findsOneWidget);
     expect(find.byKey(const ValueKey('completed-c3')), findsNothing);
-    await tester.ensureVisible(find.byKey(const ValueKey('load-more-completed')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('load-more-completed')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('load-more-completed')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('completed-c3')), findsOneWidget);
-    expect(
-      gateway.pageCalls.where((call) => call.$1 == 'completed').toList(),
-      [('completed', 1), ('completed', 2)],
-    );
+    expect(gateway.pageCalls.where((call) => call.$1 == 'completed').toList(), [
+      ('completed', 1),
+      ('completed', 2),
+    ]);
   });
 
   testWidgets('reopening a completed booking refetches fresh detail', (

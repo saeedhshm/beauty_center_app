@@ -25,13 +25,13 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { t } = useI18n();
   const code = error instanceof ApiError ? error.code : undefined;
-  const message = error instanceof ApiError ? describeApiError(code, error.message) : t('تعذر الاتصال بالخادم. تحقّقي من الشبكة ثم حاولي مجددًا.');
+  const message = error instanceof ApiError ? describeApiError(code, error.message) : t('تعذر الاتصال بالخادم. تحقّق من الشبكة ثم حاول مجددًا.');
   const conflict = isConflictCode(code);
   const forbidden = error instanceof ApiError && error.status === 403;
   return (
     <Paper elevation={0} sx={{ p: 4 }}>
       <Alert severity={conflict ? 'warning' : 'error'} sx={{ mb: 2 }}>
-        {forbidden ? t('ليس لديك صلاحية عرض هذا المورد.') : message}
+        {forbidden ? t('لا تملك صلاحية عرض هذه البيانات.') : message}
         {error instanceof ApiError && error.requestId && (
           <Typography variant="caption" sx={{ display: 'block' }}>{t('رقم التتبع: {{id}}', { id: error.requestId })}</Typography>
         )}

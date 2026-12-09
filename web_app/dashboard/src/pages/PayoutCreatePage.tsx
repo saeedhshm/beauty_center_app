@@ -52,7 +52,7 @@ export function PayoutCreatePage() {
   const applyExpert = () => {
     const value = expertId.trim();
     if (!/^[0-9a-fA-F-]{36}$/.test(value)) {
-      setIdError(t('أدخلي معرف خبيرة بصيغة UUID صحيحة.'));
+      setIdError(t('أدخل معرّف الخبيرة كما يظهر في ملفها.'));
       return;
     }
     setIdError(null);
@@ -66,7 +66,7 @@ export function PayoutCreatePage() {
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <PageHeader
         title={t('تحويل جديد')}
-        subtitle={t('من الحجوزات المكتملة مدفوعة الأجر غير المربوطة فقط، وبعملة واحدة.')}
+        subtitle={t('اختر حجوزات مكتملة ومدفوعة بعملة واحدة، لم تُدرج في تحويل سابق.')}
         actions={<Button component={RouterLink} to="/payouts">{t('عودة إلى القائمة')}</Button>}
       />
       <Paper elevation={0} sx={{ p: 3, mb: 3 }}>
@@ -77,17 +77,17 @@ export function PayoutCreatePage() {
             onChange={(event) => setExpertId(event.target.value)}
             slotProps={{ htmlInput: { dir: 'ltr' } }}
             error={Boolean(idError)}
-             helperText={idError ?? t('الصقي المعرف من ملف الخبيرة.')}
+             helperText={idError ?? t('انسخ المعرّف من ملف الخبيرة.')}
             sx={{ minWidth: 300 }}
           />
-           <Button variant="contained" onClick={applyExpert}>{t('عرض المؤهلة')}</Button>
+           <Button variant="contained" onClick={applyExpert}>{t('عرض الحجوزات المؤهلة')}</Button>
         </Stack>
       </Paper>
       {actionError && <Alert severity="warning" onClose={() => setActionError(null)} sx={{ mb: 2 }}>{actionError}</Alert>}
        {appliedExpertId !== '' && query.isLoading && <LoadingState label={t('جارٍ تحميل الحجوزات المؤهلة')} />}
       {appliedExpertId !== '' && query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && query.data.bookings.length === 0 && (
-         <EmptyState title={t('لا توجد حجوزات مؤهلة لهذه الخبيرة')} hint={t('الأهلية: مكتملة ومدفوعة وغير مربوطة بتحويل سابق.')} />
+         <EmptyState title={t('لا توجد حجوزات مؤهلة لهذه الخبيرة')} hint={t('يجب أن يكون الحجز مكتملًا ومدفوعًا وألّا يكون ضمن تحويل سابق.')} />
       )}
       {query.data && query.data.bookings.length > 0 && (
         <Paper elevation={0}>
@@ -98,7 +98,7 @@ export function PayoutCreatePage() {
                   <TableCell />
                    <TableCell>{t('الحجز')}</TableCell>
                    <TableCell>{t('الموعد')}</TableCell>
-                   <TableCell>{t('مستحق الخبيرة')}</TableCell>
+                   <TableCell>{t('نصيب الخبيرة')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -128,14 +128,14 @@ export function PayoutCreatePage() {
               disabled={selected.size === 0 || mutation.isPending}
               onClick={() => mutation.mutate()}
             >
-               {t('إنشاء التحويل بالمحدد')}
+               {t('إنشاء تحويل للحجوزات المحددة')}
             </Button>
           </Stack>
         </Paper>
       )}
       <Box sx={{ mt: 2 }}>
         <Typography variant="caption" color="text.secondary">
-           {t('المبلغ النهائي يحسبه الخادم كمجموع المستحقات؛ لا تُدخل الواجهة أي مبلغ.')}
+           {t('مبلغ التحويل هو مجموع مستحقات الخبيرة عن الحجوزات المحددة.')}
         </Typography>
       </Box>
     </Container>

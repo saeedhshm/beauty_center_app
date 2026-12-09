@@ -34,7 +34,7 @@ export function ExpertDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ['admin-experts'] });
     },
     onError: (cause) => {
-      setActionError(cause instanceof ApiError ? describeApiError(cause.code, cause.message) : t('تعذر تنفيذ القرار.'));
+      setActionError(cause instanceof ApiError ? describeApiError(cause.code, cause.message) : t('تعذّر تحديث حالة الاعتماد.'));
     },
   });
   const openDocument = async () => {
@@ -85,17 +85,17 @@ export function ExpertDetailPage() {
                 {t('اعتماد')}
               </Button>
               <Button variant="outlined" color="error" disabled={expert.approvalStatus === 'suspended' || mutation.isPending} onClick={() => setDecision('suspend')}>
-                {t('تعليق')}
+                {t('إيقاف الخبيرة')}
               </Button>
               <Typography variant="caption" color="text.secondary" sx={{ alignSelf: 'center' }}>
-                {t('التعليق يوقف استقبال الحجوزات فورًا دون حذف التاريخ.')}
+                {t('إيقاف الخبيرة يمنعها من استقبال حجوزات جديدة، ويُبقي سجل حجوزاتها محفوظًا.')}
               </Typography>
             </Stack>
           </Paper>
 
           <Paper elevation={0} sx={{ p: 3 }}>
             <Typography variant="h6" component="h2" sx={{ mb: 2 }}>{t('الخدمات والأسعار')}</Typography>
-            {expert.services.length === 0 && <EmptyState title={t('لا توجد خدمات مسعرة')} hint={t('تظهر الأسعار هنا بعد أن تحددها الخبيرة.')} />}
+            {expert.services.length === 0 && <EmptyState title={t('لم تحدد الخبيرة أسعار خدماتها بعد')} hint={t('تظهر الأسعار هنا بعد أن تحددها الخبيرة.')} />}
             {expert.services.length > 0 && (
               <Stack spacing={1.5}>
                 {expert.services.map((price) => (
@@ -111,7 +111,7 @@ export function ExpertDetailPage() {
           <Paper elevation={0} sx={{ p: 3 }}>
             <Typography variant="h6" component="h2" sx={{ mb: 2 }}>{t('المعرض ووثيقة الهوية')}</Typography>
             {expert.portfolio.length === 0
-              ? <Typography color="text.secondary">{t('لا توجد صور معرض بعد.')}</Typography>
+              ? <Typography color="text.secondary">{t('لم تضف الخبيرة صورًا إلى معرضها بعد.')}</Typography>
               : (
                 <Stack spacing={1}>
                   {expert.portfolio.map((item) => (
@@ -126,7 +126,7 @@ export function ExpertDetailPage() {
             {expert.identityDocument.present
               ? (
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
-                   <Typography>{t('وثيقة الهوية مرفوعة ومحفوظة بشكل خاص.')}</Typography>
+                   <Typography>{t('وثيقة الهوية متاحة للمراجعة الخاصة.')}</Typography>
                    <Button variant="outlined" onClick={() => void openDocument()}>{t('عرض الوثيقة للمراجعة')}</Button>
                 </Stack>
               )
@@ -136,12 +136,12 @@ export function ExpertDetailPage() {
       )}
       {!query.isLoading && !query.error && !query.data && <EmptyState title={t('الخبيرة غير موجودة')} />}
       <Dialog open={decision !== null} onClose={() => setDecision(null)} aria-labelledby="expert-decision-title">
-        <DialogTitle id="expert-decision-title">{decision === 'approve' ? t('تأكيد الاعتماد') : t('تأكيد التعليق')}</DialogTitle>
+        <DialogTitle id="expert-decision-title">{decision === 'approve' ? t('تأكيد الاعتماد') : t('تأكيد إيقاف الخبيرة')}</DialogTitle>
         <DialogContent>
           <DialogContentText>
             {decision === 'approve'
-              ? t('سيؤدي الاعتماد إلى إظهار الخبيرة في الكتالوج عند استيفاء شروط الظهور.')
-              : t('سيؤدي التعليق إلى إيقاف استقبال الحجوزات فورًا. القرار مسجل تدقيقيًا.')}
+              ? t('بعد الاعتماد، يظهر ملف الخبيرة للعميلات عند استيفاء باقي شروط الظهور.')
+              : t('لن تتمكن الخبيرة من استقبال حجوزات جديدة. سيُسجّل القرار في سجل التدقيق.')}
           </DialogContentText>
         </DialogContent>
         <DialogActions>

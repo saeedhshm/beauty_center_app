@@ -10,6 +10,9 @@ import { formatDateTime, formatMoney } from '../fmt/format';
 import { BOOKING_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '../fmt/format';
 import { useI18n } from '../i18n/i18n';
 
+const deliveryStatuses: Record<string, string> = {
+  pending: 'بانتظار الإرسال', sent: 'تمت المعالجة', failed: 'تعذّر الإرسال',
+};
 export function OverviewPage() {
   const { t } = useI18n();
   const [days, setDays] = useState('30');
@@ -25,7 +28,7 @@ export function OverviewPage() {
   const applyRange = () => {
     const value = Number(days);
     if (!Number.isInteger(value) || value < 1 || value > 365) {
-      setFieldError(t('أدخلي عدد أيام بين 1 و365.'));
+      setFieldError(t('أدخل عددًا من 1 إلى 365 يومًا.'));
       return;
     }
     setFieldError(null);
@@ -37,7 +40,7 @@ export function OverviewPage() {
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <PageHeader
         title={t('الملخص التشغيلي')}
-        subtitle={t('كل رقم محسوب على الخادم عبر كامل البيانات في الفترة، وليس من صفحة نتائج واحدة.')}
+        subtitle={t('تشمل الأرقام جميع السجلات خلال الفترة المحددة.')}
       />
       <Paper elevation={0} sx={{ p: 3, mb: 3 }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'flex-end' } }}>
@@ -48,7 +51,7 @@ export function OverviewPage() {
             onChange={(event) => setDays(event.target.value)}
             slotProps={{ htmlInput: { min: 1, max: 365 } }}
             error={Boolean(fieldError)}
-             helperText={fieldError ?? t('الافتراضي 30 يومًا. العرض بتوقيت Africa/Cairo.')}
+             helperText={fieldError ?? t('تُعرض آخر 30 يومًا افتراضيًا، بتوقيت القاهرة.')}
             sx={{ maxWidth: 220 }}
           />
            <Button variant="contained" onClick={applyRange}>{t('تطبيق الفترة')}</Button>
@@ -79,12 +82,12 @@ export function OverviewPage() {
             <Stack spacing={1}>
               {summary.payments.map((row, index) => (
                 <Typography key={`${row.status}-${row.currency}-${index}`}>
-                   {PAYMENT_STATUS_LABELS[row.status as keyof typeof PAYMENT_STATUS_LABELS] ?? row.status} · {formatMoney(row.total, row.currency)} · {row.count} {t('محاولات')}
+                   {PAYMENT_STATUS_LABELS[row.status as keyof typeof PAYMENT_STATUS_LABELS] ?? row.status} · {formatMoney(row.total, row.currency)} · {t('عدد المحاولات: {{count}}', { count: row.count })}
                 </Typography>
               ))}
             </Stack>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-               {t('التحصيل المعروض إجمالي محصّل، وليس ربح المنصة.')}
+               {t('هذه المبالغ إجمالية قبل خصم مستحقات الخبيرات، وليست أرباح المنصة.')}
             </Typography>
           </Paper>
 
@@ -94,7 +97,7 @@ export function OverviewPage() {
             <Stack spacing={1}>
               {summary.payouts.map((row, index) => (
                 <Typography key={`${row.transferred}-${row.currency}-${index}`}>
-                   {row.transferred ? t('محوّلة') : t('مسجلة بانتظار التحويل')} · {formatMoney(row.total, row.currency)} · {row.count}
+                   {row.transferred ? t('محوّلة') : t('بانتظار التحويل')} · {formatMoney(row.total, row.currency)} · {row.count}
                 </Typography>
               ))}
             </Stack>
@@ -115,23 +118,23 @@ export function OverviewPage() {
           <Paper elevation={0} sx={{ p: 3 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}>
               <Box>
-                 <Typography variant="h6" component="h2">{t('حالة التسليم والـWorker')}</Typography>
+                 <Typography variant="h6" component="h2">{t('حالة إرسال الإشعارات')}</Typography>
                 <Typography color="text.secondary">
                   {summary.worker
-                     ? t('آخر دورة ناجحة {{date}}؛ معالجة {{sent}} وإعادة {{retried}}.', { date: formatDateTime(summary.worker.tickAt), sent: summary.worker.sent, retried: summary.worker.retried })
-                     : t('لم تُسجل أي دورة Worker بعد.')}
+                     ? t('آخر تشغيل ناجح: {{date}}. أُرسِل: {{sent}}، وأُعيدت جدولته للمحاولة: {{retried}}.', { date: formatDateTime(summary.worker.tickAt), sent: summary.worker.sent, retried: summary.worker.retried })
+                     : t('لم يُسجّل تشغيل خدمة الإشعارات بعد.')}
                 </Typography>
               </Box>
                <Button component={RouterLink} to="/operations" variant="outlined">{t('صفحة التشغيل')}</Button>
             </Stack>
             <Divider sx={{ my: 2 }} />
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-               {summary.outbox.length === 0 && <Typography color="text.secondary">{t('لا توجد صفوف تسليم.')}</Typography>}
+               {summary.outbox.length === 0 && <Typography color="text.secondary">{t('لا توجد إشعارات للإرسال.')}</Typography>}
               {summary.outbox.map((row) => (
                 <Chip
                   key={row.status}
                   color={row.status === 'failed' ? 'error' : 'default'}
-                  label={`${row.status}: ${row.count}`}
+                  label={`${t(deliveryStatuses[row.status] ?? row.status)}: ${row.count}`}
                 />
               ))}
             </Stack>

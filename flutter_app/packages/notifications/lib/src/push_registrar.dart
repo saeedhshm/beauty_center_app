@@ -41,7 +41,6 @@ class PushRegistrar {
   StreamSubscription<String>? _rotation;
   String? _serverDeviceId;
   String? _lastToken;
-  bool _syncing = false;
 
   /// Cap on consecutive failed attempts for one token. Retries are event-driven
   /// (network back / app resume), never a loop or a timer, so this only caps
@@ -77,9 +76,13 @@ class PushRegistrar {
   /// A transient failure arms a bounded, event-driven retry instead of leaving
   /// push dead for the whole session; it never throws, so the app is usable
   /// either way. No token or secret is ever logged.
-  Future<void> syncOnLogin() async {
-    if (_syncing) return;
-    _syncing = true;
+  Future<void> syncOnLogin() {
+    final epoch = _epoch;
+    return _serialized(() => _syncOnLogin(epoch));
+  }
+
+  Future<void> _syncOnLogin(int epoch) async {
+    if (epoch != _epoch) return;
     try {
       if (!await _provider.ensureInitialized()) {
         _armRetry();
@@ -88,6 +91,7 @@ class PushRegistrar {
       // Already registered for this exact token (e.g. rebinding after a
       // rebuild): skip silently instead of re-prompting and re-registering.
       final current = await _provider.token();
+      if (epoch != _epoch) return;
       if (current != null &&
           current.isNotEmpty &&
           current == _lastToken &&
@@ -104,19 +108,22 @@ class PushRegistrar {
         _retryPending = false;
         return;
       }
-      await _registerCurrent();
-      _listenRotation();
+      await _registerCurrent(epoch);
+      if (epoch == _epoch) _listenRotation();
     } on Object {
       // Push bookkeeping must never break login.
       _armRetry();
-    } finally {
-      _syncing = false;
     }
   }
 
   void _listenRotation() {
+    final epoch = _epoch;
     _rotation ??= _provider.onTokenRefresh.listen((_) async {
-      await _registerCurrent();
+      try {
+        await _serialized(() => _registerCurrent(epoch));
+      } on Object {
+        if (epoch == _epoch) _armRetry();
+      }
     });
   }
 
@@ -144,7 +151,6 @@ class PushRegistrar {
   Future<void> retryPending() async {
     if (!_retryPending) return;
     if (_permission == PushPermission.denied) return;
-    if (_serverDeviceId != null && _lastToken != null) return;
     if (_failedAttempts >= maxRegistrationAttempts) {
       // Budget spent: stop advertising a retry that can never run.
       _retryPending = false;
@@ -164,40 +170,42 @@ class PushRegistrar {
     return next;
   }
 
-  Future<void> _registerCurrent() async {
-    await _serialized(() async {
-      final epoch = _epoch;
-      final token = await _provider.token();
-      if (token == null || token.isEmpty) return;
-      if (epoch != _epoch) return;
-      // Replace, don't append: drop the previously owned row first so a
-      // rotated token never leaves a stale row behind.
-      await _deleteRememberedRow();
-      if (epoch != _epoch) return;
-      late final RegisteredDevice device;
-      try {
-        device = await _gateway.registerDevice(token);
-      } on Object {
-        // Server errors never break login; an event-driven retry may follow.
-        _armRetry();
-        return;
-      }
-      if (epoch != _epoch) {
-        // A cleanup boundary passed while registering: the fresh row is
-        // stale and must not be adopted. Best effort to drop it. If that call
-        // fails there is no session left to retry with and the backend has no
-        // cleanup for device rows, so the row can survive until this device
-        // logs in again and upserts the same token (documented residual gap,
-        // no backend change here).
-        try {
-          await _gateway.removeDevice(device.id);
-        } on Object {}
-        return;
-      }
-      _serverDeviceId = device.id;
-      _lastToken = token;
+  Future<void> _registerCurrent(int epoch) async {
+    if (epoch != _epoch) return;
+    final token = await _provider.token();
+    if (epoch != _epoch) return;
+    if (token == null || token.isEmpty) {
+      _armRetry();
+      return;
+    }
+    if (token == _lastToken && _serverDeviceId != null) {
       _succeeded();
-    });
+      return;
+    }
+    // Replace, don't append: drop the previously owned row first so a
+    // rotated token never leaves a stale row behind.
+    if (!await _deleteRememberedRow()) {
+      _armRetry();
+      return;
+    }
+    if (epoch != _epoch) return;
+    late final RegisteredDevice device;
+    try {
+      device = await _gateway.registerDevice(token);
+    } on Object {
+      // Server errors never break login; an event-driven retry may follow.
+      _armRetry();
+      return;
+    }
+    if (epoch != _epoch) {
+      // A pending logout hook can still delete this row with its own
+      // credential. Local expiry clears it without using another session.
+      _serverDeviceId = device.id;
+      return;
+    }
+    _serverDeviceId = device.id;
+    _lastToken = token;
+    _succeeded();
   }
 
   /// Removes the remembered server row while the session is still valid.
@@ -250,16 +258,23 @@ class PushRegistrar {
   ///
   /// After logout the session is gone, so a remembered id has no further use
   /// and is dropped with the rest of the local copy.
-  Future<void> clearLocal() async {
-    _serverDeviceId = null;
-    _lastToken = null;
-    _retryPending = false;
-    _failedAttempts = 0;
-    try {
-      await _provider.deleteToken();
-    } on Object {
-      // Best effort.
-    }
+  Future<void> clearLocal() {
+    _epoch++;
+    final subscription = _rotation;
+    _rotation = null;
+    return _serialized(() async {
+      await subscription?.cancel();
+      _serverDeviceId = null;
+      _lastToken = null;
+      _permission = null;
+      _retryPending = false;
+      _failedAttempts = 0;
+      try {
+        await _provider.deleteToken();
+      } on Object {
+        // Best effort.
+      }
+    });
   }
 
   /// Logout proceeds no matter what the delete does. When it fails the local
@@ -273,6 +288,7 @@ class PushRegistrar {
   }
 
   Future<void> dispose() async {
+    _epoch++;
     await _rotation?.cancel();
     _rotation = null;
   }

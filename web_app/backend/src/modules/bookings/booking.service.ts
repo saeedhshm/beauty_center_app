@@ -59,7 +59,7 @@ export class BookingService {
     await this.notifier.enqueue(repo.connection, input);
   }
 
-  private async coverage(expertId: string, startsAt: Date, endsAt: Date): Promise<boolean> {
+  private async coverage(repo: BookingRepository, expertId: string, startsAt: Date, endsAt: Date): Promise<boolean> {
     const day = cairoDateString(startsAt);
     if (cairoDateString(endsAt) !== day) return false;
     const parsed = parseLocalDate(day);
@@ -69,10 +69,8 @@ export class BookingService {
     const [eh, em] = wall.format(endsAt).split(':').map(Number);
     const startMin = sh! * 60 + sm!;
     const endMin = eh! * 60 + em!;
-    const [weekly, exceptions] = await Promise.all([
-      this.availability.weekly(expertId),
-      this.availability.exceptions(expertId, day, day),
-    ]);
+    const weekly = await this.availability.weekly(expertId, repo.connection);
+    const exceptions = await this.availability.exceptions(expertId, day, day, repo.connection);
     return workingIntervals(cairoWeekday(parsed.year, parsed.month, parsed.day), weekly, exceptions)
       .some(([s, e]) => s <= startMin && endMin <= e);
   }
@@ -87,40 +85,23 @@ export class BookingService {
     const startsAt = new Date(input.startsAt);
     if (Number.isNaN(startsAt.getTime())) throw new AppError(422, 'VALIDATION_ERROR', 'تحققي من البيانات المدخلة');
     const now = this.now();
-    if (startsAt.getTime() <= now.getTime()) throw new AppError(422, 'VALIDATION_ERROR', 'اختاري موعدًا مستقبليًا');
-    if (!idempotencyKey) {
-      return { status: 201, body: await this.createBooking(actor, input, startsAt, now) };
-    }
-    // Claim first in its own transaction so a concurrent retry observes it.
-    const claim = await this.repo.transaction(async (repo) => {
-      await repo.deleteExpiredIdempotencyKeys(now);
-      const inserted = await repo.claimIdempotencyKey(actor.id, BookingService.idempotencyScope, idempotencyKey, new Date(now.getTime() + BookingService.idempotencyTtlMs));
-      if (inserted) return { claimed: true as const, id: inserted.id };
-      return { claimed: false as const, existing: (await repo.idempotencyKey(actor.id, BookingService.idempotencyScope, idempotencyKey))! };
-    });
-    if (!claim.claimed) {
-      if (claim.existing.status === 'completed') {
-        return { status: claim.existing.responseStatus ?? 200, body: claim.existing.responseBody };
-      }
-      throw new AppError(409, 'IDEMPOTENCY_IN_PROGRESS', 'الطلب السابق بنفس المفتاح ما زال قيد التنفيذ؛ أعيدي المحاولة لاحقًا');
-    }
-    try {
-      const body = await this.createBooking(actor, input, startsAt, now);
-      await this.repo.transaction(async (repo) => {
-        await repo.completeIdempotencyKey(claim.id, 201, body);
-      });
-      return { status: 201, body };
-    } catch (error) {
-      // Release the claim so the client can retry cleanly with the same key.
-      await this.repo.transaction(async (repo) => {
-        await repo.deleteIdempotencyKey(claim.id);
-      }).catch(() => {});
-      throw error;
-    }
-  }
-
-  private async createBooking(actor: AuthenticatedUser, input: BookingCreateInput, startsAt: Date, now: Date) {
     return this.repo.transaction(async (repo) => {
+      let claimId: string | undefined;
+      if (idempotencyKey) {
+        const scope = BookingService.idempotencyScope;
+        const busy = () => new AppError(409, 'IDEMPOTENCY_IN_PROGRESS', 'الطلب السابق بنفس المفتاح ما زال قيد التنفيذ؛ أعيدي المحاولة لاحقًا');
+        if (!await repo.tryLockKey(actor.id, scope, idempotencyKey)) throw busy();
+        const existing = await repo.idempotencyKey(actor.id, scope, idempotencyKey);
+        if (existing && existing.expiresAt > now) {
+          if (existing.status !== 'completed') throw busy();
+          return { status: existing.responseStatus ?? 201, body: existing.responseBody };
+        }
+        if (existing) await repo.deleteIdempotencyKey(existing.id);
+        const claim = await repo.claimIdempotencyKey(actor.id, scope, idempotencyKey, new Date(now.getTime() + BookingService.idempotencyTtlMs));
+        if (!claim) throw busy();
+        claimId = claim.id;
+      }
+      if (startsAt.getTime() <= now.getTime()) throw new AppError(422, 'VALIDATION_ERROR', 'اختاري موعدًا مستقبليًا');
       // A shared row lock makes the snapshot use either the old or new market
       // currency atomically with respect to an administrator switch.
       const market = await repo.market('share');
@@ -137,13 +118,13 @@ export class BookingService {
         || !boundaryCoversPoint(city.boundary as BoundaryGeometry, Number(address.lat), Number(address.lng))) {
         throw new AppError(422, 'ADDRESS_OUTSIDE_CITY', 'العنوان المحفوظ لا يقع داخل حدود المدينة');
       }
-      if (!await repo.bookableExpert(input.expertId, address.cityId)) throw new AppError(409, 'EXPERT_UNAVAILABLE', 'الخبيرة غير متاحة للحجز في هذه المدينة حاليًا');
+      if (!await repo.lockBookableExpert(input.expertId, address.cityId)) throw new AppError(409, 'EXPERT_UNAVAILABLE', 'الخبيرة غير متاحة للحجز في هذه المدينة حاليًا');
       const service = await repo.service(input.serviceId);
       if (!service?.isActive) throw new AppError(409, 'SERVICE_UNAVAILABLE', 'الخدمة غير متاحة حاليًا');
       const offer = await repo.expertOffer(input.expertId, input.serviceId);
       if (!offer?.isActive || offer.currency !== currency) throw new AppError(409, 'SERVICE_UNAVAILABLE', 'يلزم إعادة تسعير الخدمة بعملة السوق الحالية');
       const endsAt = new Date(startsAt.getTime() + service.durationMin * 60000);
-      if (!await this.coverage(input.expertId, startsAt, endsAt)) {
+      if (!await this.coverage(repo, input.expertId, startsAt, endsAt)) {
         throw new AppError(409, 'SLOT_UNAVAILABLE', 'الموعد خارج أوقات عمل الخبيرة، اختاري موعدًا من المواعيد المتاحة');
       }
       const policyRow = await repo.policy();
@@ -163,7 +144,9 @@ export class BookingService {
       await this.announce(repo, {
         userId: input.expertId, type: NOTIFICATION_TYPES.bookingRequested, audience: 'expert', bookingId: booking.id,
       });
-      return bookingDto(booking);
+      const body = bookingDto(booking);
+      if (claimId) await repo.completeIdempotencyKey(claimId, 201, body);
+      return { status: 201, body };
     });
   }
 
@@ -197,7 +180,7 @@ export class BookingService {
           throw new AppError(409, 'EXPERT_UNAVAILABLE', 'الخبيرة غير متاحة للحجز حاليًا');
         }
         const endsAt = booking.endsAt;
-        if (!await this.coverage(booking.expertId, booking.startsAt, endsAt)) throw new AppError(409, 'SLOT_UNAVAILABLE', 'الموعد خارج أوقات عمل الخبيرة الحالية');
+        if (!await this.coverage(repo, booking.expertId, booking.startsAt, endsAt)) throw new AppError(409, 'SLOT_UNAVAILABLE', 'الموعد خارج أوقات عمل الخبيرة الحالية');
         if (await repo.overlappingBlocking(booking.expertId, booking.startsAt, endsAt)) throw slotTaken();
         const policy = bookingPolicySchema.parse((await repo.policy())?.value);
         const updated = await repo.transition(id, ['pending'], {

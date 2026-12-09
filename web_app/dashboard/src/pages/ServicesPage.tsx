@@ -18,9 +18,9 @@ import { describeApiError } from '../fmt/format';
 import { useI18n } from '../i18n/i18n';
 
 const serviceSchema = (t: (message: string) => string) => z.object({
-  name: z.string().trim().min(2, t('الاسم من حرفين على الأقل')).max(100),
-  description: z.string().trim().max(2000).nullable().optional(),
-  durationMin: z.coerce.number().int().min(1, t('المدة دقيقة واحدة على الأقل')).max(1440),
+  name: z.string().trim().min(2, t('الاسم من حرفين على الأقل')).max(100, t('الحد الأقصى لاسم الخدمة 100 حرف.')),
+  description: z.string().trim().max(2000, t('الحد الأقصى للوصف 2000 حرف.')).nullable().optional(),
+  durationMin: z.coerce.number({ invalid_type_error: t('أدخل المدة بالدقائق.') }).int(t('أدخل عددًا صحيحًا من الدقائق.')).min(1, t('المدة دقيقة واحدة على الأقل')).max(1440, t('الحد الأقصى لمدة الخدمة 1440 دقيقة.')),
   isActive: z.boolean().default(true),
 });
 
@@ -76,10 +76,10 @@ function ServiceDialog({ service, onClose }: { service: Service | null; onClose:
               <TextField {...field} value={field.value ?? ''} onChange={(event) => field.onChange(event.target.value === '' ? null : event.target.value)} label={t('الوصف (اختياري)')} multiline rows={3} error={Boolean(errors.description)} helperText={errors.description?.message} />
             )} />
             <Controller name="durationMin" control={control} render={({ field }) => (
-              <TextField {...field} label={t('المدة بالدقائق')} type="number" slotProps={{ htmlInput: { min: 1, max: 1440 } }} error={Boolean(errors.durationMin)} helperText={errors.durationMin?.message ?? t('تطبق على الحجوزات الجديدة فقط، واللقطات التاريخية لا تتغير')} />
+              <TextField {...field} label={t('المدة بالدقائق')} type="number" slotProps={{ htmlInput: { min: 1, max: 1440 } }} error={Boolean(errors.durationMin)} helperText={errors.durationMin?.message ?? t('تسري المدة الجديدة على الحجوزات الجديدة فقط.')} />
             )} />
             <Controller name="isActive" control={control} render={({ field }) => (
-              <FormControlLabel control={<Switch {...field} checked={field.value} />} label={field.value ? t('نشطة وقابلة للاكتشاف') : t('معطلة (تُخفى عن الكتالوج دون حذف التاريخ)')} />
+              <FormControlLabel control={<Switch {...field} checked={field.value} />} label={field.value ? t('متاحة للحجز') : t('غير متاحة للحجز')} />
             )} />
           </Stack>
         </DialogContent>
@@ -108,13 +108,13 @@ export function ServicesPage() {
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <PageHeader
         title={t('الخدمات')}
-        subtitle={t('إدارة كتالوج القاهرة. التعطيل يُخفي الخدمة دون مسح تاريخ الحجوزات.')}
+        subtitle={t('عند تعطيل خدمة، تختفي من قائمة الخدمات وتبقى حجوزاتها السابقة محفوظة.')}
         actions={<Button variant="contained" startIcon={<AddRounded />} onClick={() => setDialog({ open: true, service: null })}>{t('خدمة جديدة')}</Button>}
       />
       {query.isLoading && <LoadingState label={t('جارٍ تحميل الخدمات')} />}
       {query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && query.data.items.length === 0 && (
-        <EmptyState title={t('لا توجد خدمات بعد')} hint={t('أنشئي أول خدمة لتبدأ الخبيرات بعرض أسعارها.')} />
+        <EmptyState title={t('لا توجد خدمات بعد')} hint={t('أضف الخدمة أولًا، ثم تحدّد كل خبيرة سعرها.')} />
       )}
       {query.data && query.data.items.length > 0 && (
         <Paper elevation={0}>

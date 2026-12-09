@@ -53,7 +53,7 @@ export function BookingDetailPage() {
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <PageHeader
         title={t('تفاصيل الحجز')}
-        {...(booking ? { subtitle: t('الموعد {{date}} بتوقيت القاهرة', { date: formatDateTime(booking.startsAt) }) } : {})}
+        {...(booking ? { subtitle: t('الموعد {{date}} ({{zone}})', { date: formatDateTime(booking.startsAt, booking.timeZone), zone: booking.timeZone }) } : {})}
         actions={<Button component={RouterLink} to="/bookings">{t('عودة إلى القائمة')}</Button>}
       />
       {query.isLoading && <LoadingState label={t('جارٍ تحميل الحجز')} />}
@@ -71,11 +71,11 @@ export function BookingDetailPage() {
             </Stack>
             <Divider sx={{ my: 2.5 }} />
             <Stack spacing={1}>
-               <Typography>{t('الفترة')}: {formatDateTime(booking.startsAt)} - {formatDateTime(booking.endsAt)} ({booking.timeZone})</Typography>
+               <Typography>{t('الفترة')}: {formatDateTime(booking.startsAt, booking.timeZone)} - {formatDateTime(booking.endsAt, booking.timeZone)} ({booking.timeZone})</Typography>
                <Typography>{t('العنوان المحفوظ')}: {booking.addressText}</Typography>
                {booking.notes && <Typography>{t('ملاحظات')}: {booking.notes}</Typography>}
               {booking.expiresAt && (booking.status === 'pending' || booking.status === 'accepted') && (
-                 <Typography>{t('ينتهي الانتظار في')}: {formatDateTime(booking.expiresAt)}</Typography>
+                 <Typography>{t('تنتهي المهلة في')}: {formatDateTime(booking.expiresAt)}</Typography>
               )}
               {booking.status === 'cancelled' && (
                  <Typography>{t('أُلغي في')} {formatDateTime(booking.cancelledAt)}{booking.cancellationReason ? ` · ${t('السبب')}: ${booking.cancellationReason}` : ''}</Typography>
@@ -84,15 +84,15 @@ export function BookingDetailPage() {
           </Paper>
 
           <Paper elevation={0} sx={{ p: 3 }}>
-             <Typography variant="h6" component="h2" sx={{ mb: 2 }}>{t('المبالغ المحفوظة')}</Typography>
+             <Typography variant="h6" component="h2" sx={{ mb: 2 }}>{t('تفاصيل المبلغ')}</Typography>
             <Stack spacing={1}>
                <Typography>{t('السعر')}: {formatMoney(booking.price, booking.currency)}</Typography>
                <Typography>{t('العمولة')} ({formatCommissionRate(booking.commissionRate)}): {formatMoney(booking.commissionAmount, booking.currency)}</Typography>
-               <Typography>{t('مستحق الخبيرة')}: {formatMoney(booking.expertEarning, booking.currency)}</Typography>
+               <Typography>{t('نصيب الخبيرة')}: {formatMoney(booking.expertEarning, booking.currency)}</Typography>
                <Typography>{t('الإجمالي')}: {formatMoney(booking.totalAmount, booking.currency)}</Typography>
             </Stack>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-               {t('لقطات تاريخية لا تتغير بتعديل الأسعار أو السياسة لاحقًا.')}
+               {t('هذه مبالغ الحجز وقت إنشائه. لا تتغير إذا تغيّر السعر أو العمولة لاحقًا.')}
             </Typography>
           </Paper>
 
@@ -103,7 +103,7 @@ export function BookingDetailPage() {
                 <Stack key={change.id} direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ justifyContent: 'space-between' }}>
                   <Typography component="div">
                     <Chip size="small" color={bookingStatusTone(change.status)} label={BOOKING_STATUS_LABELS[change.status]} sx={{ ml: 1 }} />
-                     {change.changedBy ? t('بواسطة طرف الحجز') : t('حدث نظام تلقائي')}
+                     {change.changedBy ? t('أحد طرفَي الحجز') : t('تحديث تلقائي')}
                   </Typography>
                   <Typography color="text.secondary">{formatDateTime(change.createdAt)}</Typography>
                 </Stack>
@@ -114,7 +114,7 @@ export function BookingDetailPage() {
           <Paper elevation={0} sx={{ p: 3 }}>
              <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('الإلغاء الإداري')}</Typography>
             <Typography color="text.secondary" sx={{ mb: 2 }}>
-               {t('متاح لحجوزات pending وaccepted فقط، ويُسجل تدقيقيًا باسم المدير.')}
+               {t('يمكن إلغاء الحجز إذا كان بانتظار قبول الخبيرة أو بانتظار الدفع. يُسجّل الإلغاء باسم المدير.')}
             </Typography>
             <Button variant="outlined" color="error" disabled={!canCancel || mutation.isPending} onClick={() => setConfirmOpen(true)}>
                {t('إلغاء الحجز')}
@@ -132,7 +132,7 @@ export function BookingDetailPage() {
          <DialogTitle id="booking-cancel-title">{t('تأكيد إلغاء الحجز')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
-             {t('سيُلغى الحجز فور تأكيد الخادم فقط. أي تغير في الحالة أثناء المراجعة سيُعرض بدل ادعاء النجاح.')}
+             {t('بعد التأكيد، سيُلغى الحجز إذا كانت حالته لا تزال تسمح بذلك.')}
           </DialogContentText>
           <TextField
              label={t('سبب الإلغاء (اختياري)')}

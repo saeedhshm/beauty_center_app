@@ -18,8 +18,8 @@ export function LoginPage() {
   const auth = useAuth();
   const { locale, setLocale, t } = useI18n();
   const loginSchema = z.object({
-    phone: z.string().trim().regex(/^(?:01[0125]\d{8}|\+201[0125]\d{8}|05\d{8}|\+9665\d{8})$/, t('أدخل رقم الهاتف المصري المسجل')),
-    password: z.string().min(1, t('أدخل كلمة المرور')).max(128),
+    phone: z.string().trim().regex(/^(?:01[0125]\d{8}|\+201[0125]\d{8}|05\d{8}|\+9665\d{8})$/, t('أدخل رقم الهاتف المسجّل بحساب الإدارة.')),
+    password: z.string().min(1, t('أدخل كلمة المرور')).max(128, t('يجب ألا تتجاوز كلمة المرور 128 حرفًا.')),
   });
   const navigate = useNavigate();
   const location = useLocation();
@@ -50,15 +50,15 @@ export function LoginPage() {
     <Box className="login-page">
       <Box className="login-story" component="section" aria-label={t('عن منصة لمسة')}>
         <Box component="img" src="/lamsa_icon.png" alt="" className="brand-mark" />
-        <Typography component="p" className="eyebrow">{t('لوحة عمليات لمسة')}</Typography>
+        <Typography component="p" className="eyebrow">{t('لمسة')}</Typography>
         <Typography variant="h1" sx={{ maxWidth: 560, fontSize: { xs: '2.7rem', lg: '4.8rem' }, lineHeight: 1.05 }}>
-          {t('كل قرار تشغيلي، في مكان واضح.')}
+          {t('إدارة خدمات لمسة')}
         </Typography>
         <Typography sx={{ maxWidth: 520, color: 'rgba(255,250,246,.72)', fontSize: '1.05rem', lineHeight: 1.9 }}>
-          {t('راقب الحجوزات، راجع الخبيرات، وأدر العمليات المالية من مصدر بيانات واحد يحفظ التاريخ.')}
+          {t('تابع الحجوزات، وراجع طلبات اعتماد الخبيرات ومستحقاتهن.')}
         </Typography>
         <Stack direction="row" spacing={1.5} className="market-stamp">
-          <span>{t('القاهرة')}</span><span>EGP</span><span>Africa/Cairo</span>
+          <span>{t('توقيت القاهرة')}</span>
         </Stack>
       </Box>
 
@@ -66,11 +66,11 @@ export function LoginPage() {
         <Paper className="login-card" elevation={0}>
           <Box sx={{ mb: 4 }}>
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Typography component="p" className="eyebrow" color="primary.main">{t('دخول مخصص للإدارة')}</Typography>
+              <Typography component="p" className="eyebrow" color="primary.main">{t('حساب الإدارة')}</Typography>
               <Button size="small" onClick={() => setLocale(locale === 'ar' ? 'en' : 'ar')}>{locale === 'ar' ? 'English' : 'العربية'}</Button>
             </Stack>
             <Typography variant="h2" sx={{ mt: 1, fontSize: { xs: '2rem', md: '2.6rem' } }}>{t('مرحبًا بعودتك')}</Typography>
-            <Typography color="text.secondary" sx={{ mt: 1 }}>{t('استخدم حساب المدير المعتمد للوصول إلى لوحة التشغيل.')}</Typography>
+            <Typography color="text.secondary" sx={{ mt: 1 }}>{t('سجّل الدخول برقم الهاتف المرتبط بحساب الإدارة.')}</Typography>
           </Box>
 
           <Box component="form" onSubmit={submit} noValidate>
@@ -113,12 +113,12 @@ export function LoginPage() {
                 )}
               />
               <Button type="submit" variant="contained" size="large" disabled={isSubmitting} endIcon={!isSubmitting && <ArrowBackRounded />}>
-                {isSubmitting ? <CircularProgress size={24} color="inherit" aria-label={t('جارٍ تسجيل الدخول')} /> : t('دخول لوحة الإدارة')}
+                {isSubmitting ? <CircularProgress size={24} color="inherit" aria-label={t('جارٍ تسجيل الدخول')} /> : t('تسجيل الدخول')}
               </Button>
             </Stack>
           </Box>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 4, lineHeight: 1.8 }}>
-            {t('هذه الجلسة منفصلة عن تطبيقات العميلات والخبيرات. لا تشارك بيانات الدخول أو رموز الجلسة.')}
+            {t('هذه اللوحة مخصّصة للإدارة. للعميلات والخبيرات تطبيقان منفصلان.')}
           </Typography>
         </Paper>
       </Box>

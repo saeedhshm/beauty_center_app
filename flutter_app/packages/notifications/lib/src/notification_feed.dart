@@ -103,7 +103,11 @@ mixin NotificationFeedController<T extends StatefulWidget> on State<T> {
         return;
       }
       setState(() {
-        feedItems = [...feedItems, ...fetched.items];
+        final seen = feedItems.map((item) => item.id).toSet();
+        feedItems = [
+          ...feedItems,
+          ...fetched.items.where((item) => seen.add(item.id)),
+        ];
         feedPage = fetched.page;
         feedHasNext = fetched.hasNext;
       });
@@ -113,8 +117,8 @@ mixin NotificationFeedController<T extends StatefulWidget> on State<T> {
       }
       setState(() => feedPageError = error);
     } finally {
-      if (_isCurrentFeedRequest(generation, unreadOnly) && feedPage == page) {
-        if (mounted) setState(() => feedLoadingMore = false);
+      if (_isCurrentFeedRequest(generation, unreadOnly)) {
+        setState(() => feedLoadingMore = false);
       }
     }
   }

@@ -38,7 +38,7 @@ export function BookingsPage() {
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
-      <PageHeader title={t('الحجوزات')} subtitle={t('الحالات واللقطات التاريخية كما حفظها الخادم، دون إعادة حساب.')} />
+      <PageHeader title={t('الحجوزات')} subtitle={t('راجع المواعيد وحالة كل حجز والمبلغ المسجّل وقت إنشائه.')} />
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
         <FormControl sx={{ minWidth: 220 }}>
           <InputLabel id="booking-status-label">{t('الحالة')}</InputLabel>
@@ -57,7 +57,7 @@ export function BookingsPage() {
       {query.isLoading && <LoadingState label={t('جارٍ تحميل الحجوزات')} />}
       {query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && query.data.items.length === 0 && (
-        <EmptyState title={t('لا توجد حجوزات بهذا الفلتر')} hint={t('غيّري الحالة أو انتظري حجوزات جديدة.')} />
+        <EmptyState title={t('لا توجد حجوزات بالحالة المحددة')} hint={t('اختر حالة أخرى أو اعرض جميع الحجوزات.')} />
       )}
       {query.data && query.data.items.length > 0 && (
         <Paper elevation={0}>
@@ -75,7 +75,7 @@ export function BookingsPage() {
                 {query.data.items.map((booking) => (
                   <TableRow key={booking.id} hover>
                     <TableCell>
-                      <Typography sx={{ fontWeight: 700 }}>{formatDateTime(booking.startsAt)}</Typography>
+                      <Typography sx={{ fontWeight: 700 }}>{formatDateTime(booking.startsAt, booking.timeZone)} ({booking.timeZone})</Typography>
                       <Typography variant="caption" color="text.secondary">#{booking.id.slice(0, 8)}</Typography>
                     </TableCell>
                     <TableCell>
@@ -99,7 +99,7 @@ export function BookingsPage() {
       )}
       <Box sx={{ mt: 2 }}>
         <Typography variant="caption" color="text.secondary">
-          {t('المبالغ والعملة والتوقيت لقطات تاريخية من الخادم ولا تُعاد حسابها هنا.')}
+          {t('تُعرض المبالغ بعملة الحجز، والمواعيد بالتوقيت المعتمد عند إنشائه.')}
         </Typography>
       </Box>
     </Container>

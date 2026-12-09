@@ -167,6 +167,7 @@ it('lists audit logs for admins with filters and pagination', async () => {
   const all = await request(h.app).get('/api/v1/admin/audit-logs').auth(admin.accessToken, { type: 'bearer' }).query({ actorId: adminId });
   expect(all.status).toBe(200);
   expect(all.body.data.items.length).toBeGreaterThan(0);
+  expect(all.body.data.items[0]).toMatchObject({ actorId: adminId, actorName: 'Test admin' });
   expect(all.body.data.items.every((row: { actorId: string }) => row.actorId === adminId)).toBe(true);
   expect(all.body.data.pagination).toMatchObject({ page: 1, limit: 20 });
   const filtered = await request(h.app).get('/api/v1/admin/audit-logs').auth(admin.accessToken, { type: 'bearer' })

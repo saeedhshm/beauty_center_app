@@ -11,6 +11,7 @@ import 'package:lamsa_networking/lamsa_networking.dart';
 import 'package:lamsa_notifications/lamsa_notifications.dart';
 
 import 'customer_shell.dart';
+import 'bookings_screen.dart';
 
 final appConfigProvider = Provider<AppConfig>(
   (ref) => AppConfig.fromDartDefines(),
@@ -81,21 +82,6 @@ final pushRegistrarProvider = Provider<PushRegistrar>((ref) {
   return registrar;
 });
 
-/// Binds [SessionManager] transitions to the device-token lifecycle through
-/// [PushSessionSync], which subscribes to the manager itself (a plain
-/// provider value never changes for a ChangeNotifier). Permission is
-/// requested only after a real login.
-/// Holds the workspace booking opener so a push can navigate from anywhere
-/// once the workspace is mounted. A plain holder keeps this free of Riverpod
-/// legacy state providers.
-class BookingOpenerHolder {
-  Future<void> Function(String bookingId)? open;
-}
-
-final bookingOpenerHolderProvider = Provider<BookingOpenerHolder>(
-  (ref) => BookingOpenerHolder(),
-);
-
 /// Routes a received push to the booking screen once the session allows it.
 /// The booking is always fetched fresh from the API by the detail screen, so a
 /// resource that is not this user's stays a server 404.
@@ -104,10 +90,7 @@ final pushCoordinatorProvider = Provider<PushCoordinator>((ref) {
     provider: ref.watch(pushRegistrarProvider).provider,
     session: ref.watch(sessionManagerProvider),
     onOpenBooking: (bookingId) async {
-      // No workspace yet (still restoring or signed out): nothing opens.
-      final open = ref.read(bookingOpenerHolderProvider).open;
-      if (open == null) return;
-      await open(bookingId);
+      ref.read(appRouterProvider).go('/home/booking/$bookingId');
     },
   );
   unawaited(coordinator.attach());
@@ -135,11 +118,26 @@ final availabilityApiProvider = Provider<AvailabilityGateway>(
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(sessionManagerProvider);
+  String? pendingBooking;
   final router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: session,
     redirect: (context, state) {
       final location = state.matchedLocation;
+      final link = parseBookingLink(state.uri);
+      if (link != null) pendingBooking = link.bookingId;
+      if (session.isAuthenticated && pendingBooking != null) {
+        final target = '/home/booking/$pendingBooking';
+        pendingBooking = null;
+        return target;
+      }
+      if (session.phase != SessionPhase.restoring && !session.isAuthenticated) {
+        pendingBooking = null;
+      }
+      if (session.isAuthenticated &&
+          isValidBookingId(state.pathParameters['id'] ?? '')) {
+        return null;
+      }
       return switch (session.phase) {
         SessionPhase.restoring => location == '/splash' ? null : '/splash',
         SessionPhase.offline => location == '/offline' ? null : '/offline',
@@ -182,9 +180,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           paymentApi: ref.read(paymentApiProvider),
           reviewApi: ref.read(reviewApiProvider),
           notificationApi: ref.read(notificationApiProvider),
-          onBookingOpenerReady: (open) =>
-              ref.read(bookingOpenerHolderProvider).open = open,
         ),
+        routes: [
+          GoRoute(
+            path: 'booking/:id',
+            builder: (_, state) => BookingDetailScreen(
+              key: ValueKey((session.user?.id, state.pathParameters['id'])),
+              bookings: ref.read(bookingApiProvider),
+              payments: ref.read(paymentApiProvider),
+              reviews: ref.read(reviewApiProvider),
+              currentUserId: session.user?.id,
+              bookingId: state.pathParameters['id']!,
+            ),
+          ),
+        ],
       ),
     ],
   );
@@ -198,6 +207,7 @@ class CustomerApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(pushSyncProvider);
+    ref.watch(pushCoordinatorProvider);
     final router = ref.watch(appRouterProvider);
     final network = ref.watch(networkStateProvider);
     return MaterialApp.router(

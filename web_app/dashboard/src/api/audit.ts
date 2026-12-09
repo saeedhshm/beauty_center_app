@@ -28,6 +28,12 @@ export function auditResourcePath(resourceType: string, resourceId: string): str
   switch (resourceType) {
     case 'booking':
       return `/bookings/${resourceId}`;
+    case 'payment':
+      return `/payments/${resourceId}`;
+    case 'payout':
+      return `/payouts/${resourceId}`;
+    case 'settings':
+      return '/settings';
     case 'expert':
       return `/experts/${resourceId}`;
     case 'user':

@@ -49,13 +49,14 @@ class PushCoordinator {
   Future<void> attach() async {
     if (_attached) return;
     _attached = true;
+    if (!await _provider.ensureInitialized() || !_attached) return;
     _foregroundSub = _provider.onForegroundMessage.listen((message) {
       onForeground?.call(message);
     });
     _openedSub = _provider.onOpenedMessage.listen(handle);
     _session.addListener(_onSessionChanged);
     final initial = await _provider.initialMessage();
-    if (initial != null) await handle(initial);
+    if (_attached && initial != null) await handle(initial);
   }
 
   Future<void> dispose() async {

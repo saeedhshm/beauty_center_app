@@ -36,6 +36,8 @@ class LamsaLocalizations {
       ? 'أساس موحد يساعدكِ لاحقًا على إدارة ملفكِ ومواعيدكِ وطلباتكِ.'
       : 'A shared foundation for managing your profile, schedule, and requests later.';
   String get retry => isArabic ? 'إعادة المحاولة' : 'Retry';
+  String get reviewsLoadFailed =>
+      isArabic ? 'تعذّر تحميل التقييمات.' : 'Could not load reviews.';
   String get login => isArabic ? 'تسجيل الدخول' : 'Sign in';
   String get createAccount => isArabic ? 'إنشاء حساب' : 'Create account';
   String get welcomeBack => isArabic ? 'مرحبًا بعودتكِ' : 'Welcome back';

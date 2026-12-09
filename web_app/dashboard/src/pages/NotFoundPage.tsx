@@ -10,7 +10,7 @@ export function NotFoundPage() {
       <Box sx={{ textAlign: 'center' }}>
         <Typography className="eyebrow" color="primary.main">404</Typography>
         <Typography variant="h1" sx={{ fontSize: { xs: '2.4rem', md: '4rem' }, mt: 1 }}>{t('هذه الصفحة غير موجودة')}</Typography>
-        <Typography color="text.secondary" sx={{ mt: 2, mb: 4 }}>{t('ربما تغيّر الرابط أو لم تُفعّل الوحدة بعد.')}</Typography>
+        <Typography color="text.secondary" sx={{ mt: 2, mb: 4 }}>{t('تحقّق من الرابط أو ارجع إلى الصفحة الرئيسية.')}</Typography>
         <Button component={Link} to="/" variant="contained" startIcon={<ArrowForwardRounded />}>{t('العودة إلى اللوحة')}</Button>
       </Box>
     </Box>

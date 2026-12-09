@@ -56,7 +56,12 @@ void main() {
   ) async {
     final gateway = _RaceGateway()
       ..pages['false|1'] = pageOf([item('n1'), item('n2')], hasNext: true)
-      ..pages['false|2'] = pageOf([item('n3'), item('n4')], page: 2);
+      ..pages['false|2'] = pageOf(
+        [item('n2'), item('n3')],
+        page: 2,
+        hasNext: true,
+      )
+      ..pages['false|3'] = pageOf([item('n4')], page: 3);
 
     await pumpFeed(tester, gateway);
     await tester.pumpAndSettle();
@@ -74,8 +79,12 @@ void main() {
     expect(find.byKey(const ValueKey('notification-n1')), findsOneWidget);
     expect(find.byKey(const ValueKey('notification-n2')), findsOneWidget);
     expect(find.byKey(const ValueKey('notification-n3')), findsOneWidget);
+    final more = find.byKey(const ValueKey('notifications-load-more'));
+    await tester.ensureVisible(more);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('notification-n4')), findsOneWidget);
-    expect(gateway.calls, ['false|1', 'false|2']);
+    expect(gateway.calls, ['false|1', 'false|2', 'false|3']);
     // The last page reports no next page, so the control disappears.
     expect(find.byKey(const ValueKey('notifications-load-more')), findsNothing);
 

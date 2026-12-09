@@ -32,7 +32,7 @@ const failedOutbox = {
       lastError: 'boom: simulated send failure',
       createdAt: '2026-10-12T04:00:00.000Z',
       userId: 'cccccccc-dddd-eeee-ffff-000000000000',
-      type: 'booking.accepted',
+      type: 'booking_accepted',
     }],
     pagination: { page: 1, limit: 20, hasNext: false },
   },
@@ -77,9 +77,10 @@ describe('Overview and operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText('الحجوزات حسب الحالة')).toBeInTheDocument();
-    expect(screen.getByText('مؤكد مدفوع: 4')).toBeInTheDocument();
-    expect(screen.getByText(/التحصيل المعروض إجمالي محصّل/)).toBeInTheDocument();
-    expect(screen.getByText(/آخر دورة ناجحة/)).toBeInTheDocument();
+    expect(screen.getByText('مؤكد ومدفوع: 4')).toBeInTheDocument();
+    expect(screen.getByText('تعذّر الإرسال: 1')).toBeInTheDocument();
+    expect(screen.getByText(/وليست أرباح المنصة/)).toBeInTheDocument();
+    expect(screen.getByText(/آخر تشغيل ناجح/)).toBeInTheDocument();
   });
 
   it('lists failed deliveries and retries through the worker queue', async () => {
@@ -103,11 +104,11 @@ describe('Overview and operations flow (mocked API responses, labeled)', () => {
         <Routes><Route path="/operations" element={<OperationsPage />} /></Routes>
       </RouterShell>,
     );
-    expect(await screen.findByText('التسليمات الفاشلة')).toBeInTheDocument();
-    expect(await screen.findByText('booking.accepted')).toBeInTheDocument();
+    expect(await screen.findByText('إشعارات تعذّر إرسالها')).toBeInTheDocument();
+    expect(await screen.findByText('قبول حجز')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }));
-    await waitFor(() => expect(screen.getByText('لا توجد تسليمات فاشلة')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('لا توجد إشعارات تعذّر إرسالها')).toBeInTheDocument());
     expect(screen.getByText('المدفوعات المتأخرة')).toBeInTheDocument();
-    expect(await screen.findByText('ملغي')).toBeInTheDocument();
+    expect(await screen.findByText('ملغى')).toBeInTheDocument();
   });
 });

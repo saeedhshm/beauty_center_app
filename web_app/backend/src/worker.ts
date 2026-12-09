@@ -15,7 +15,7 @@ import { OverviewRepository } from './modules/overview/overview.repository.js';
  * Notification delivery stays at-least-once by contract.
  *
  * Run: `npm run worker` (dev) or build then `npm run worker:start`.
- * Compose: `docker compose --profile worker up worker`.
+ * Compose supplies PostgreSQL; start this worker as a separate process.
  */
 const env = parseEnv(process.env);
 const logger = createLogger(env.LOG_LEVEL);

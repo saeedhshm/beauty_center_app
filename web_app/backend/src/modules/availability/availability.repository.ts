@@ -50,8 +50,8 @@ export class AvailabilityRepository {
     return !!row;
   }
 
-  weekly(expertId: string): Promise<AvailabilityRow[]> {
-    return this.db.select().from(expertAvailability)
+  weekly(expertId: string, connection = this.db): Promise<AvailabilityRow[]> {
+    return connection.select().from(expertAvailability)
       .where(eq(expertAvailability.expertId, expertId))
       .orderBy(asc(expertAvailability.dayOfWeek), asc(expertAvailability.startTime));
   }
@@ -62,8 +62,8 @@ export class AvailabilityRepository {
     return this.weekly(expertId);
   }
 
-  exceptions(expertId: string, from?: string, to?: string): Promise<AvailabilityExceptionRow[]> {
-    return this.db.select().from(expertAvailabilityExceptions)
+  exceptions(expertId: string, from?: string, to?: string, connection = this.db): Promise<AvailabilityExceptionRow[]> {
+    return connection.select().from(expertAvailabilityExceptions)
       .where(and(
         eq(expertAvailabilityExceptions.expertId, expertId),
         from ? gte(expertAvailabilityExceptions.date, from) : undefined,

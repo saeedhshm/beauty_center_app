@@ -11,6 +11,7 @@ import 'package:lamsa_networking/lamsa_networking.dart';
 import 'package:lamsa_notifications/lamsa_notifications.dart';
 
 import 'workspace_shell.dart';
+import 'booking_detail_screen.dart';
 
 final appConfigProvider = Provider<AppConfig>(
   (ref) => AppConfig.fromDartDefines(),
@@ -84,21 +85,18 @@ final pushRegistrarProvider = Provider<PushRegistrar>((ref) {
   return registrar;
 });
 
-/// Bridges session transitions to the device-token lifecycle through
-/// [PushSessionSync], which subscribes to the manager itself (a plain
-/// provider value never changes for a ChangeNotifier). Permission is
-/// requested only after a real login; logout removes the token best-effort;
-/// a transient failure retries on network return or app resume.
-/// Holds the workspace booking opener so a push can navigate from anywhere
-/// once the workspace is mounted. A plain holder keeps this free of Riverpod
-/// legacy state providers.
-class BookingOpenerHolder {
-  Future<void> Function(String bookingId)? open;
-}
-
-final bookingOpenerHolderProvider = Provider<BookingOpenerHolder>(
-  (ref) => BookingOpenerHolder(),
-);
+/// Shares the session-guarded booking route with native deep links.
+final pushCoordinatorProvider = Provider<PushCoordinator>((ref) {
+  final coordinator = PushCoordinator(
+    provider: ref.watch(pushRegistrarProvider).provider,
+    session: ref.watch(sessionManagerProvider),
+    onOpenBooking: (id) async =>
+        ref.read(appRouterProvider).go('/workspace/booking/$id'),
+  );
+  unawaited(coordinator.attach());
+  ref.onDispose(coordinator.dispose);
+  return coordinator;
+});
 
 final pushSyncProvider = Provider<void>((ref) {
   final sync = PushSessionSync(
@@ -116,11 +114,26 @@ final pushSyncProvider = Provider<void>((ref) {
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(sessionManagerProvider);
+  String? pendingBooking;
   final router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: session,
     redirect: (context, state) {
       final location = state.matchedLocation;
+      final link = parseBookingLink(state.uri);
+      if (link != null) pendingBooking = link.bookingId;
+      if (session.isAuthenticated && pendingBooking != null) {
+        final target = '/workspace/booking/$pendingBooking';
+        pendingBooking = null;
+        return target;
+      }
+      if (session.phase != SessionPhase.restoring && !session.isAuthenticated) {
+        pendingBooking = null;
+      }
+      if (session.isAuthenticated &&
+          isValidBookingId(state.pathParameters['id'] ?? '')) {
+        return null;
+      }
       return switch (session.phase) {
         SessionPhase.restoring => location == '/splash' ? null : '/splash',
         SessionPhase.offline => location == '/offline' ? null : '/offline',
@@ -165,9 +178,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           reviewApi: ref.read(reviewApiProvider),
           notificationApi: ref.read(notificationApiProvider),
           earningApi: ref.read(earningApiProvider),
-          onBookingOpenerReady: (open) =>
-              ref.read(bookingOpenerHolderProvider).open = open,
         ),
+        routes: [
+          GoRoute(
+            path: 'booking/:id',
+            builder: (_, state) => ExpertBookingDetailScreen(
+              key: ValueKey((session.user?.id, state.pathParameters['id'])),
+              bookings: ref.read(bookingApiProvider),
+              reviews: ref.read(reviewApiProvider),
+              currentUserId: session.user?.id,
+              bookingId: state.pathParameters['id']!,
+            ),
+          ),
+        ],
       ),
     ],
   );
@@ -181,6 +204,7 @@ class ExpertApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(pushSyncProvider);
+    ref.watch(pushCoordinatorProvider);
     final router = ref.watch(appRouterProvider);
     final network = ref.watch(networkStateProvider);
     return MaterialApp.router(

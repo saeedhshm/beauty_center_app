@@ -22,6 +22,25 @@ const _unauthorized = ApiFailure(
 );
 
 void main() {
+  test('new login waits for stale local cleanup', () async {
+    final provider = _PushProvider(token: 'first');
+    final gateway = _NotificationGateway();
+    final registrar = PushRegistrar(provider: provider, gateway: gateway);
+    await registrar.syncOnLogin();
+    final gate = Completer<void>();
+    provider.deleteGate = gate;
+    final clearing = registrar.clearLocal();
+    provider.currentToken = 'second';
+    final login = registrar.syncOnLogin();
+    await Future<void>.delayed(Duration.zero);
+    expect(gateway.registered, ['first']);
+    gate.complete();
+    await Future.wait([clearing, login]);
+    expect(gateway.registered, ['first', 'second']);
+    expect(gateway.removed, isEmpty);
+    await registrar.dispose();
+  });
+
   test('login registers the token and remembers the server row', () async {
     final provider = _PushProvider(token: 'device-token');
     final gateway = _NotificationGateway();
@@ -45,6 +64,23 @@ void main() {
 
     expect(gateway.registered, ['token-a', 'token-b']);
     expect(gateway.removed, ['device-1']);
+    expect(registrar.serverDeviceId, 'device-2');
+    await registrar.dispose();
+  });
+
+  test('rotation retains the previous row until deletion succeeds', () async {
+    final provider = _PushProvider(token: 'old');
+    final gateway = _NotificationGateway();
+    final registrar = PushRegistrar(provider: provider, gateway: gateway);
+    await registrar.syncOnLogin();
+    gateway.removeError = _transient;
+    provider.rotate('new');
+    await Future<void>.delayed(Duration.zero);
+    expect(registrar.serverDeviceId, 'device-1');
+    expect(gateway.registered, ['old']);
+    gateway.removeError = null;
+    await registrar.retryPending();
+    expect(gateway.registered, ['old', 'new']);
     expect(registrar.serverDeviceId, 'device-2');
     await registrar.dispose();
   });
@@ -405,6 +441,7 @@ class _PushProvider implements PushProvider {
   /// Mutable so a test can simulate initialization recovering later.
   bool initialized;
   bool deleted = false;
+  Completer<void>? deleteGate;
   Completer<String?>? tokenGate;
   final List<String?> tokenScript = [];
   final _rotations = StreamController<String>.broadcast();
@@ -443,6 +480,7 @@ class _PushProvider implements PushProvider {
 
   @override
   Future<void> deleteToken() async {
+    await deleteGate?.future;
     deleted = true;
   }
 }

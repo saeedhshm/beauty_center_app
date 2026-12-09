@@ -35,9 +35,9 @@ describe('operations formatting (display only, never recomputed money)', () => {
 
   it('labels every booking and approval state in Arabic without color-only meaning', () => {
     expect(Object.keys(BOOKING_STATUS_LABELS)).toHaveLength(7);
-    expect(BOOKING_STATUS_LABELS.confirmed).toBe('مؤكد مدفوع');
+    expect(BOOKING_STATUS_LABELS.confirmed).toBe('مؤكد ومدفوع');
     expect('paid' in BOOKING_STATUS_LABELS).toBe(false);
-    expect(APPROVAL_STATUS_LABELS.suspended).toBe('معلقة');
+    expect(APPROVAL_STATUS_LABELS.suspended).toBe('موقوفة');
     expect(bookingStatusTone('expired')).not.toBe(bookingStatusTone('cancelled'));
   });
 
@@ -46,7 +46,7 @@ describe('operations formatting (display only, never recomputed money)', () => {
     expect(isConflictCode('BOOKING_EXPIRED')).toBe(true);
     expect(isConflictCode('VALIDATION_ERROR')).toBe(false);
     expect(isConflictCode(undefined)).toBe(false);
-    expect(describeApiError('BOOKING_EXPIRED', 'expired')).toContain('أعيدي تحميل');
+    expect(describeApiError('BOOKING_EXPIRED', 'expired')).toContain('حدّث الصفحة');
     expect(describeApiError('UNKNOWN_CODE', 'server says')).toBe('server says');
   });
 });

@@ -85,8 +85,8 @@ export function UserDetailPage() {
         <DialogContent>
           <DialogContentText>
             {confirm === 'reactivate'
-               ? t('سيستعيد الحساب أهلية الدخول فقط دون تغيير أي بيانات أخرى.')
-               : t('سيُبطل هذا كل جلسات الحساب فورًا مع حفظ تاريخه وحجوزاته.')}
+               ? t('سيتمكن صاحب الحساب من تسجيل الدخول مجددًا. لن تتغير بياناته.')
+               : t('سيُسجَّل خروج صاحب الحساب من جميع الأجهزة. ستبقى بياناته وحجوزاته محفوظة.')}
           </DialogContentText>
         </DialogContent>
         <DialogActions>

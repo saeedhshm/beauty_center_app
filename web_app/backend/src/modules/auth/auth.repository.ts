@@ -172,11 +172,22 @@ export class AuthRepository {
     filters: { action?: string; resourceType?: string; actorId?: string; from?: Date; to?: Date },
     page: number, limit: number,
   ) {
+    // Older activation and boundary events contain only the city ID. A deletion
+    // event retains the city's name even after its catalog row is gone.
+    const cityName = sql<string | null>`case when ${adminAuditLogs.resourceType} = 'city' then coalesce(
+      ${adminAuditLogs.details} #>> '{after,name}',
+      ${adminAuditLogs.details} #>> '{before,name}',
+      (select ${cities.name} from ${cities} where ${cities.id}::text = ${adminAuditLogs.resourceId}),
+      (select deleted.details #>> '{before,name}' from ${adminAuditLogs} as deleted
+       where deleted.resource_type = 'city' and deleted.resource_id = ${adminAuditLogs.resourceId}
+         and deleted.action = 'city.deleted'
+       order by deleted.created_at desc limit 1)
+    ) end`;
     return this.db.select({
-      id: adminAuditLogs.id, actorId: adminAuditLogs.actorId, action: adminAuditLogs.action,
+      id: adminAuditLogs.id, actorId: adminAuditLogs.actorId, actorName: users.name, action: adminAuditLogs.action,
       resourceType: adminAuditLogs.resourceType, resourceId: adminAuditLogs.resourceId,
-      details: adminAuditLogs.details, createdAt: adminAuditLogs.createdAt,
-    }).from(adminAuditLogs).where(and(
+      cityName, details: adminAuditLogs.details, createdAt: adminAuditLogs.createdAt,
+    }).from(adminAuditLogs).leftJoin(users, eq(adminAuditLogs.actorId, users.id)).where(and(
       filters.action ? eq(adminAuditLogs.action, filters.action) : undefined,
       filters.resourceType ? eq(adminAuditLogs.resourceType, filters.resourceType) : undefined,
       filters.actorId ? eq(adminAuditLogs.actorId, filters.actorId) : undefined,

@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
 import { SettingsPage } from './SettingsPage';
 import { RouterShell } from '../test/harness';
 import { json } from '../test/http-stub';
-import { LOCALE_STORAGE_KEY } from '../i18n/i18n';
+import { LOCALE_STORAGE_KEY } from '../i18n/translations';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,6 +27,34 @@ function stubFetch(handler: (path: string, init?: RequestInit) => Promise<Respon
 }
 
 describe('Settings flow (mocked API responses, labeled)', () => {
+  it('submits boundary data only to the selected city and refetches its status', async () => {
+    const city = { id: 8, code: 'EG-TST', name: 'اختبار', isActive: false };
+    let saved = false;
+    const boundary = { sourceRef: 'relation/123', bounds: { south: '0', west: '0', north: '1', east: '1' },
+      geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [0, 1], [0, 0]]] } };
+    stubFetch(async (path, init) => {
+      if (path.endsWith('/settings')) return json(settingsBody);
+      if (path.endsWith('/cities')) return json({ data: [activeCity, { ...city, location: { status: saved ? 'ready' : 'not_configured' } }] });
+      if (path.endsWith('/cities/8/boundary') && init?.method === 'PUT') {
+        expect(JSON.parse(String(init.body))).toEqual(boundary);
+        saved = true;
+        return json({ data: city });
+      }
+      throw new Error(`unexpected path ${path}`);
+    });
+    render(<RouterShell initialPath="/settings"><SettingsPage /></RouterShell>);
+    const buttons = await screen.findAllByRole('button', { name: 'إعداد الحدود' });
+    expect(buttons[0]).toBeDisabled();
+    const user = userEvent.setup();
+    await user.click(buttons[1]!);
+    const input = screen.getByLabelText('بيانات الحدود');
+    fireEvent.change(input, { target: { value: '{' } });
+    await user.click(screen.getByRole('button', { name: 'حفظ الحدود' }));
+    expect(await screen.findByText('أدخل بيانات صحيحة بصيغة JSON.')).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: JSON.stringify(boundary) } });
+    await user.click(screen.getByRole('button', { name: 'حفظ الحدود' }));
+    expect(await screen.findByRole('button', { name: 'استبدال حدود المدينة' })).toBeEnabled();
+  });
   it('renders editable policy controls and the city list from the server', async () => {
     stubFetch(async (path) => {
       if (path === '/api/v1/admin/settings') return json(settingsBody);
@@ -42,11 +70,11 @@ describe('Settings flow (mocked API responses, labeled)', () => {
     expect(screen.getByLabelText('مهلة القبول (دقيقة)')).toHaveValue(30);
     expect(screen.getByLabelText('مهلة الدفع (دقيقة)')).toHaveValue(20);
     expect(screen.getByLabelText('العمولة (%)')).toHaveValue('20');
-    expect(screen.getByText(/تجريبي \(Demo\)/)).toBeInTheDocument();
+    expect(screen.getByText('تجريبي')).toBeInTheDocument();
     expect(screen.getByText('القاهرة')).toBeInTheDocument();
     expect(screen.getByText('مفعلة')).toBeInTheDocument();
-    expect(screen.getByText(/تُحفظ مهلة القبول والعمولة كلقطتين عند إنشاء الحجز/)).toBeInTheDocument();
-    expect(screen.getByText(/مهلة الدفع الحالية هي التي تبدأ عندما يُقبل حجز pending/)).toBeInTheDocument();
+    expect(screen.getByText(/تُحدَّد مهلة القبول والعمولة عند إنشاء الحجز/)).toBeInTheDocument();
+    expect(screen.getByText(/تبدأ مهلة الدفع المعمول بها وقت القبول/)).toBeInTheDocument();
   });
 
     it('edits timeouts and commission behind confirmation and refetches the snapshot', async () => {
@@ -74,7 +102,7 @@ describe('Settings flow (mocked API responses, labeled)', () => {
     await user.clear(acceptance);
     await user.type(acceptance, '45');
     await user.click(screen.getByRole('button', { name: 'مراجعة وحفظ' }));
-    expect(await screen.findByText(/ستُحفظ مهلة القبول 45 دقيقة/)).toBeInTheDocument();
+    expect(await screen.findByText(/مهلة القبول 45 دقيقة/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تأكيد الحفظ' }));
     await waitFor(() => expect(screen.getByLabelText('مهلة القبول (دقيقة)')).toHaveValue(45));
   });
@@ -123,7 +151,7 @@ describe('Settings flow (mocked API responses, labeled)', () => {
     );
     expect(await screen.findByText('مفعلة')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تعطيل' }));
-    expect(await screen.findByText(/سيتوقف الاستخدام الجديد لمدينة القاهرة/)).toBeInTheDocument();
+    expect(await screen.findByText(/ستتوقف الحجوزات الجديدة في القاهرة/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تأكيد' }));
     await waitFor(() => expect(screen.getByText('معطلة')).toBeInTheDocument());
   });
@@ -200,8 +228,8 @@ describe('Settings flow (mocked API responses, labeled)', () => {
     await user.click(selector);
     await user.click(screen.getByRole('option', { name: 'SAR' }));
     await user.click(screen.getByRole('button', { name: 'تغيير عملة السوق' }));
-    expect(screen.getByText(/لا ينفذ أي تحويل عملات \(FX\)/)).toBeInTheDocument();
-    expect(screen.getByText(/عروض الخبيرات بالعملة القديمة غير متاحة/)).toBeInTheDocument();
+    expect(screen.getByText(/لن تُحوّل المبالغ بين العملات/)).toBeInTheDocument();
+    expect(screen.getByText(/تختفي عروض الخبيرات بالعملة القديمة/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تأكيد تغيير العملة' }));
     await waitFor(() => expect(patch).toEqual({ currency: 'SAR' }));
   });

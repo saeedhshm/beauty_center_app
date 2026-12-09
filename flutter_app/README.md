@@ -21,7 +21,7 @@
 - استقبال الرسائل في الحالات الثلاث عبر Firebase Messaging: `onMessage` للواجهة الأمامية، و`onMessageOpenedApp` للفتح من الخلفية، و`getInitialMessage()` للإقلاع من حالة إنهاء التطبيق، مع معالج خلفية معزول (`registerPushBackgroundHandler`) لا يفتح شيئًا ولا يغيّر حالة.
 - توجيه صارم: `lamsa://booking/<uuid>` و`data.bookingId` يتقاسمان **نفس قاعدة المعرّف** (`isValidBookingId`)، ونوع الحدث يجب أن يكون ضمن `approvedPushEvents` وإلا يُتجاهل. لا تُستخرج حالة عمل من الـpayload إطلاقًا.
 - `PushCoordinator`: يؤجّل الوجهة أثناء `restoring`، ولا يفتح شيئًا بلا جلسة مُصادَقة بالدور الصحيح، ثم يفتح عبر شاشة التفاصيل التي **تجلب الحجز من الـAPI** — فحجز غير مملوك يبقى 404 من الخادم ولا تُعرض بياناته.
-- التنقل في التطبيقين: `onBookingOpenerReady` من الـshell إلى `PushCoordinator`، مع cold start مؤجَّل حتى استعادة الجلسة.
+- يوجّه `PushCoordinator` وروابط `lamsa://booking/<uuid>` إلى مسار الحجز المحمي في كل تطبيق. شاشة التفاصيل تقرأ الحجز من API بعد استعادة الجلسة؛ لا تعتمد على بيانات الإشعار لإثبات الملكية أو حالة الحجز.
 - `AndroidManifest` (intent filter لـ`lamsa`/`booking`) و`Info.plist` (`CFBundleURLTypes`) للتطبيقين —بدون ترويسة فقط، بلا universal link.
 
 **لا يمكن تنفيذه هنا ويحتاج قرارًا وتجهيزًا خارجيين:**
@@ -107,23 +107,36 @@ flutter build ios --simulator --debug --dart-define=APP_ENV=development
 
 ```sh
 # 1. قاعدة معزولة + migrations (على خادم اختبار Postgres المحلي)
-psql -h 127.0.0.1 -p 55433 -U lamsa_test -d lamsa_test \
-  -c "DROP DATABASE IF EXISTS lamsa_e2e;" -c "CREATE DATABASE lamsa_e2e;"
+createdb -h 127.0.0.1 -p 55433 -U lamsa_test lamsa_e2e
 cd ../../web_app/backend
 DATABASE_URL=postgresql://lamsa_test:lamsa_test@127.0.0.1:55433/lamsa_e2e npm run db:migrate
 # 2. تهيئة مدير وخدمة (بيانات اصطناعية فقط)، ثم تشغيل API على 3100
 # 3. من apps/customer_app — رحلة تكامل API (بدون واجهات):
 LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 flutter test test/api_integration_journey_test.dart
 # 4. من apps/customer_app — تكامل الواجهة على محاكي/جهاز حقيقي:
-LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 flutter test -d <device-id> --dart-define=LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 integration_test
-# 5. إيقاف الخادم وحذف lamsa_e2e بعد الانتهاء
+flutter test -d <device-id> --dart-define=LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 integration_test/app_journey_test.dart
+# 5. قبل انتهاء مهلة القبول، من apps/expert_app:
+flutter test -d <device-id> --dart-define=LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 --dart-define=LAMSA_E2E_EXPERT_PHONE=<synthetic-expert-phone> --dart-define=LAMSA_E2E_BOOKING_ID=<uuid> integration_test/accept_booking_test.dart
+# 6. من apps/customer_app لنفس الحجز:
+flutter test -d <device-id> --dart-define=LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 --dart-define=LAMSA_E2E_CUSTOMER_PHONE=<synthetic-customer-phone> --dart-define=LAMSA_E2E_BOOKING_ID=<uuid> integration_test/pay_booking_test.dart
 ```
 
 تغطي رحلة API: تسجيل الطرفين، اعتماد الخبيرة، التوفر، المواعيد، العنوان،
 إنشاء الحجز، القبول، الدفع والتأكيد، الإكمال، التقييم المتبادل، أهلية
 المستحقات، التنبيهات، وحل رابط عميق — ببيانات اصطناعية فقط. ويغطي تكامل
-الواجهة: تسجيل عميلة حقيقية، وظهور الخدمة المهيأة والخبيرة المعتمدة ومواعيدها
-الحقيقية داخل الشاشات الحقيقية.
+الواجهة إنشاء الحجز من موعد الخبيرة ثم قبوله ودفعه تجريبيًا من التطبيقين. استخدم معرّف الحجز ورقمي الحسابين الاصطناعيين من قاعدة الاختبار نفسها؛ يمكن فتح `/bookings/<uuid>` في لوحة الإدارة للتحقق من حالته. لا تمرّر حسابات تشغيل.
+
+بعد نجاح اختبار إنشاء الحجز، يعطي الاستعلام التالي مدخلات القبول والدفع للرحلة الأخيرة في **قاعدة الاختبار**:
+
+```sql
+SELECT b.id AS booking_id, e.phone AS expert_phone, c.phone AS customer_phone
+FROM bookings b
+JOIN users e ON e.id = b.expert_id
+JOIN users c ON c.id = b.customer_id
+WHERE b.status = 'pending' AND c.name LIKE 'E2E UI customer %'
+ORDER BY b.created_at DESC
+LIMIT 1;
+```
 
 ## ملاحظات الإصدار
 

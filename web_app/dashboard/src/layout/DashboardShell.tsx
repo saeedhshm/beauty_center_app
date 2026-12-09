@@ -52,7 +52,7 @@ function Navigation({ close }: { close: () => void }) {
       <List sx={{ px: 1.5, pt: 2 }}>
         <ListItemButton component={NavLink} to="/" end onClick={close} className="sidebar-link">
           <ListItemIcon><DashboardOutlined /></ListItemIcon>
-          <ListItemText primary={t('نظرة عامة')} />
+          <ListItemText primary={t('الرئيسية')} />
         </ListItemButton>
         {active.map((item) => (
           <ListItemButton key={item.label} component={NavLink} to={item.to} onClick={close} className="sidebar-link">
@@ -63,7 +63,7 @@ function Navigation({ close }: { close: () => void }) {
       </List>
       <Box sx={{ mt: 'auto', p: 2.5 }}>
         <Typography sx={{ color: 'rgba(255,250,246,.62)', fontSize: '.72rem', lineHeight: 1.7 }}>
-          {t('بيئة العرض التجريبية\nلا توجد معاملات مالية حقيقية').split('\n').map((line) => <span key={line}>{line}<br /></span>)}
+          {t('نسخة تجريبية\nلا تُجرى معاملات مالية حقيقية').split('\n').map((line) => <span key={line}>{line}<br /></span>)}
         </Typography>
       </Box>
     </Box>
@@ -72,21 +72,21 @@ function Navigation({ close }: { close: () => void }) {
 
 export function DashboardShell() {
   const auth = useAuth();
-  const { direction, t } = useI18n();
+  const { t } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
   const initial = auth.user?.name.trim().charAt(0) || 'م';
 
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex' }}>
       <Button href="#main-content" className="skip-link">{t('تخطَّ إلى المحتوى الرئيسي')}</Button>
-      <AppBar position="fixed" color="transparent" elevation={0} className="dashboard-appbar" sx={{ width: { lg: `calc(100% - ${drawerWidth}px)` }, ...(direction === 'rtl' ? { mr: { lg: `${drawerWidth}px` } } : { ml: { lg: `${drawerWidth}px` } }) }}>
+      <AppBar position="fixed" color="transparent" elevation={0} className="dashboard-appbar" sx={{ width: { lg: `calc(100% - ${drawerWidth}px)` } }}>
         <Toolbar sx={{ minHeight: '76px !important', px: { xs: 2, md: 4 } }}>
-          <IconButton onClick={() => setMobileOpen(true)} sx={{ display: { lg: 'none' }, mr: direction === 'ltr' ? 1 : 0, ml: direction === 'rtl' ? 1 : 0 }} aria-label={t('فتح قائمة التنقل')}>
+          <IconButton onClick={() => setMobileOpen(true)} sx={{ display: { lg: 'none' }, marginInlineEnd: 1 }} aria-label={t('فتح قائمة التنقل')}>
             <MenuRounded />
           </IconButton>
           <Box sx={{ flexGrow: 1 }}>
             <Typography sx={{ fontWeight: 800 }}>{t('لوحة الإدارة')}</Typography>
-            <Typography variant="caption" color="text.secondary">{t('القاهرة · توقيت الأعمال المحلي')}</Typography>
+            <Typography variant="caption" color="text.secondary">{t('توقيت القاهرة')}</Typography>
           </Box>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
             <Box sx={{ display: { xs: 'none', sm: 'block' }, textAlign: 'left' }}>
@@ -104,7 +104,6 @@ export function DashboardShell() {
       <Box component="nav" sx={{ width: { lg: drawerWidth }, flexShrink: { lg: 0 } }} aria-label={t('التنقل الرئيسي')}>
         <Drawer
           variant="temporary"
-          anchor={direction === 'rtl' ? 'right' : 'left'}
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           ModalProps={{ keepMounted: true }}
@@ -114,7 +113,6 @@ export function DashboardShell() {
         </Drawer>
         <Drawer
           variant="permanent"
-          anchor={direction === 'rtl' ? 'right' : 'left'}
           open
           sx={{ display: { xs: 'none', lg: 'block' }, '& .MuiDrawer-paper': { width: drawerWidth } }}
         >

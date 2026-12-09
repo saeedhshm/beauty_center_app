@@ -84,6 +84,6 @@ describe('Users directory flow (mocked API responses, labeled)', () => {
         <Routes><Route path="/users" element={<UsersPage />} /></Routes>
       </RouterShell>,
     );
-    expect(await screen.findByText('ليس لديك صلاحية عرض هذا المورد.')).toBeInTheDocument();
+    expect(await screen.findByText('لا تملك صلاحية عرض هذه البيانات.')).toBeInTheDocument();
   });
 });

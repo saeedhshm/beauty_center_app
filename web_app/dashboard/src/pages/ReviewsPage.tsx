@@ -54,7 +54,7 @@ export function ReviewsPage() {
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
-      <PageHeader title={t('التقييمات')} subtitle={t('قراءة فقط؛ لا تعديل ولا حذف من اللوحة.')} />
+      <PageHeader title={t('التقييمات')} subtitle={t('تعرض هذه الصفحة تقييمات الحجوزات المكتملة. لا يمكن تعديلها أو حذفها هنا.')} />
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
         <TextField
           label={t('معرف الحجز')}
@@ -67,7 +67,7 @@ export function ReviewsPage() {
           sx={{ minWidth: 220 }}
         />
         <TextField
-          label={t('معرف المُقيَّم')}
+          label={t('معرّف من تلقّى التقييم')}
           defaultValue={revieweeId}
           onBlur={(event) => update({ revieweeId: event.target.value.trim(), page: 1 })}
           onKeyDown={(event) => {
@@ -86,7 +86,7 @@ export function ReviewsPage() {
           >
             <MenuItem value="">{t('الكل')}</MenuItem>
             {RATINGS.map((value) => (
-              <MenuItem key={value} value={String(value)}>{t('{{value}} نجوم', { value })}</MenuItem>
+              <MenuItem key={value} value={String(value)}>{t('{{value}} من 5', { value })}</MenuItem>
             ))}
           </Select>
         </FormControl>
@@ -94,7 +94,7 @@ export function ReviewsPage() {
       {query.isLoading && <LoadingState label={t('جارٍ تحميل التقييمات')} />}
       {query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && query.data.items.length === 0 && (
-        <EmptyState title={t('لا توجد تقييمات بهذه الفلاتر')} hint={t('غيّري الفلاتر أو انتظري اكتمال حجوزات جديدة.')} />
+        <EmptyState title={t('لا توجد تقييمات تطابق البحث')} hint={t('غيّر خيارات البحث لعرض تقييمات أخرى.')} />
       )}
       {query.data && query.data.items.length > 0 && (
         <Paper elevation={0}>
@@ -114,7 +114,7 @@ export function ReviewsPage() {
                   <TableRow key={review.id} hover>
                     <TableCell><Stars value={review.rating} /></TableCell>
                     <TableCell>
-                      <Typography variant="body2">{review.reviewerName} ← {review.revieweeName}</Typography>
+                      <Typography variant="body2">{t('من {{reviewer}} إلى {{reviewee}}', { reviewer: review.reviewerName, reviewee: review.revieweeName })}</Typography>
                       <Typography variant="caption" color="text.secondary">{review.serviceName ?? '—'}</Typography>
                     </TableCell>
                     <TableCell sx={{ maxWidth: 320 }}>{review.comment ?? '—'}</TableCell>
@@ -136,7 +136,7 @@ export function ReviewsPage() {
       )}
       <Box sx={{ mt: 2 }}>
         <Typography variant="caption" color="text.secondary">
-          {t('التقييمات للقراءة والمراجعة فقط؛ أي إجراء moderation يحتاج سياسة وAPI معتمدين.')}
+          {t('اختر «الحجز» لعرض تفاصيل الحجز المرتبط بالتقييم.')}
         </Typography>
       </Box>
     </Container>

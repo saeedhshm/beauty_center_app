@@ -12,8 +12,10 @@ import { ApiError } from '../api/client';
 import { createCity, deleteCity, getSettings, listCities, setCityActive, updateCurrency, updatePolicy } from '../api/settings';
 import type { AdminCity } from '../api/settings';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/QueryState';
+import { CityBoundaryDialog } from '../components/CityBoundaryDialog';
 import { describeApiError } from '../fmt/format';
-import { useI18n, type Locale } from '../i18n/i18n';
+import { useI18n } from '../i18n/i18n';
+import type { Locale } from '../i18n/translations';
 
 type CityDecision = { city: AdminCity; activate: boolean } | null;
 type CityDeleteDecision = AdminCity | null;
@@ -41,6 +43,7 @@ export function SettingsPage() {
   const [currencyChoice, setCurrencyChoice] = useState<Currency | null>(null);
   const [confirmingCurrency, setConfirmingCurrency] = useState(false);
   const [cityDialogOpen, setCityDialogOpen] = useState(false);
+  const [boundaryCity, setBoundaryCity] = useState<AdminCity | null>(null);
   const [cityName, setCityName] = useState('');
   const [cityCode, setCityCode] = useState('');
   const [cityErrors, setCityErrors] = useState<{ name?: string; code?: string }>({});
@@ -156,12 +159,12 @@ export function SettingsPage() {
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
-      <PageHeader title={t('الإعدادات')} subtitle={t('سياسة الحجز والسوق والمدن ولغة واجهة هذا المتصفح.')} />
+      <PageHeader title={t('الإعدادات')} subtitle={t('اضبط سياسة الحجز والعملة والمدن المتاحة ولغة العرض.')} />
       {actionError && <Alert severity="warning" onClose={() => setActionError(null)} sx={{ mb: 2 }}>{actionError}</Alert>}
 
       <Paper elevation={0} sx={{ p: 3, mb: 3 }}>
-        <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('لغة واجهة لوحة الإدارة')}</Typography>
-        <Typography color="text.secondary" sx={{ mb: 2 }}>{t('محلي على هذا المتصفح فقط، ولا يُرسل إلى الخادم.')}</Typography>
+        <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('لغة لوحة التحكم')}</Typography>
+        <Typography color="text.secondary" sx={{ mb: 2 }}>{t('يسري اختيار اللغة على هذا المتصفح فقط.')}</Typography>
         <FormControl sx={{ minWidth: 220 }}>
           <InputLabel id="locale-label">{t('اللغة')}</InputLabel>
           <Select
@@ -186,7 +189,7 @@ export function SettingsPage() {
             <Stack spacing={1} sx={{ mb: 2 }}>
               <Typography>{t('مدينة الإطلاق')}: <strong>{settings.launchCity.name} ({settings.launchCity.code})</strong></Typography>
               <Typography>{t('العملة')}: <strong>{settings.currency}</strong> · {t('المنطقة الزمنية')}: <strong dir="ltr">{settings.timeZone}</strong></Typography>
-              <Typography>{t('وضع الدفع')}: <strong>{settings.paymentMode === 'demo' ? t('تجريبي (Demo)') : settings.paymentMode}</strong></Typography>
+              <Typography>{t('وضع الدفع')}: <strong>{settings.paymentMode === 'demo' ? t('تجريبي') : settings.paymentMode}</strong></Typography>
             </Stack>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField label={t('مهلة القبول (دقيقة)')} type="number" value={acceptanceValue} onChange={(event) => setAcceptance(event.target.value)} slotProps={{ htmlInput: { min: 1, max: 1440 } }} error={Boolean(policyErrors.acceptance)} helperText={policyErrors.acceptance ?? t('من 1 إلى 1440.')} sx={{ maxWidth: 220 }} />
@@ -198,13 +201,13 @@ export function SettingsPage() {
               <Button disabled={!policyChanged || policyMutation.isPending} onClick={() => { setAcceptance(null); setPayment(null); setCommission(null); setPolicyErrors({}); }}>{t('استعادة القيم الحالية')}</Button>
             </Stack>
             <Alert severity="info" sx={{ mt: 2 }}>
-              {t('تُحفظ مهلة القبول والعمولة كلقطتين عند إنشاء الحجز. مهلة الدفع الحالية هي التي تبدأ عندما يُقبل حجز pending. السجلات السابقة لا تتغير.')}
+              {t('تُحدَّد مهلة القبول والعمولة عند إنشاء الحجز. عند قبول الخبيرة، تبدأ مهلة الدفع المعمول بها وقت القبول. لا تتغير الحجوزات السابقة.')}
             </Alert>
           </Paper>
 
           <Paper elevation={0} sx={{ p: 3, mb: 3 }}>
             <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t('عملة السوق الحالية')}</Typography>
-            <Typography color="text.secondary" sx={{ mb: 2 }}>{t('تحدد عملة العروض والحجوزات الجديدة المؤهلة في السوق الحالي.')}</Typography>
+            <Typography color="text.secondary" sx={{ mb: 2 }}>{t('تُستخدم هذه العملة في الأسعار والحجوزات الجديدة.')}</Typography>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
               <FormControl sx={{ minWidth: 180 }}>
                 <InputLabel id="currency-label">{t('العملة')}</InputLabel>
@@ -224,7 +227,7 @@ export function SettingsPage() {
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' }, mb: 2 }}>
             <Box>
               <Typography variant="h6" component="h2">{t('المدن')}</Typography>
-              <Typography color="text.secondary">{t('أنشئ المدن ثم فعّل أو عطّل استقبال الأعمال الجديدة دون حذف التاريخ.')}</Typography>
+              <Typography color="text.secondary">{t('أضف مدينة وحدّد نطاق الخدمة فيها قبل تفعيلها. تعطيل المدينة لا يحذف حجوزاتها السابقة.')}</Typography>
             </Box>
             <Button variant="contained" startIcon={<AddRounded />} onClick={() => setCityDialogOpen(true)}>{t('مدينة جديدة')}</Button>
           </Stack>
@@ -241,6 +244,9 @@ export function SettingsPage() {
                       <TableCell><Chip size="small" color={city.isActive ? 'success' : 'default'} label={city.isActive ? t('مفعلة') : t('معطلة')} /></TableCell>
                       <TableCell align="left">
                         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                          <Button size="small" disabled={city.isActive} onClick={() => setBoundaryCity(city)}>
+                            {city.location?.status === 'ready' ? t('استبدال حدود المدينة') : t('إعداد الحدود')}
+                          </Button>
                           <Button size="small" color={city.isActive ? 'error' : 'success'} onClick={() => setCityDecision({ city, activate: !city.isActive })}>{city.isActive ? t('تعطيل') : t('تفعيل')}</Button>
                           <Button size="small" color="error" startIcon={<DeleteOutlineRounded />} disabled={city.isActive || city.id === settings?.launchCity.id} onClick={() => setCityDeleteDecision(city)}>{t('حذف')}</Button>
                         </Stack>
@@ -255,9 +261,10 @@ export function SettingsPage() {
         </Paper>
       )}
 
+      {boundaryCity && <CityBoundaryDialog city={boundaryCity} onClose={() => setBoundaryCity(null)} onSaved={refreshCities} />}
       <Dialog open={cityDecision !== null} onClose={() => setCityDecision(null)} aria-labelledby="city-decision-title">
         <DialogTitle id="city-decision-title">{cityDecision?.activate ? t('تأكيد تفعيل المدينة') : t('تأكيد تعطيل المدينة')}</DialogTitle>
-        <DialogContent><DialogContentText>{cityDecision?.activate ? t('ستصبح {{name}} متاحة للاستخدام الجديد بعد تأكيد الخادم.', { name: cityDecision?.city.name ?? '' }) : t('سيتوقف الاستخدام الجديد لمدينة {{name}}، مع بقاء كل السجلات التاريخية دون حذف.', { name: cityDecision?.city.name ?? '' })}</DialogContentText></DialogContent>
+        <DialogContent><DialogContentText>{cityDecision?.activate ? t('ستصبح خدمات الحجز متاحة في {{name}}.', { name: cityDecision?.city.name ?? '' }) : t('ستتوقف الحجوزات الجديدة في {{name}}. تبقى الحجوزات السابقة محفوظة.', { name: cityDecision?.city.name ?? '' })}</DialogContentText></DialogContent>
         <DialogActions><Button onClick={() => setCityDecision(null)}>{t('تراجع')}</Button><Button variant="contained" color={cityDecision?.activate ? 'success' : 'error'} disabled={cityStatusMutation.isPending} onClick={() => cityDecision && cityStatusMutation.mutate(cityDecision)}>{t('تأكيد')}</Button></DialogActions>
       </Dialog>
 
@@ -269,19 +276,19 @@ export function SettingsPage() {
 
       <Dialog open={cityDialogOpen} onClose={() => setCityDialogOpen(false)} fullWidth maxWidth="sm" aria-labelledby="city-create-title">
         <DialogTitle id="city-create-title">{t('إنشاء مدينة')}</DialogTitle>
-        <DialogContent><Stack spacing={2} sx={{ pt: 1 }}><TextField label={t('اسم المدينة')} value={cityName} onChange={(event) => setCityName(event.target.value)} error={Boolean(cityErrors.name)} helperText={cityErrors.name ?? t('اسم عربي للاستخدام التجاري.')} autoFocus /><TextField label={t('رمز المدينة')} value={cityCode} onChange={(event) => setCityCode(event.target.value.toUpperCase())} error={Boolean(cityErrors.code)} helperText={cityErrors.code ?? t('مثال: EG-ALX')} slotProps={{ htmlInput: { dir: 'ltr', maxLength: 15 } }} /></Stack></DialogContent>
+        <DialogContent><Stack spacing={2} sx={{ pt: 1 }}><TextField label={t('اسم المدينة')} value={cityName} onChange={(event) => setCityName(event.target.value)} error={Boolean(cityErrors.name)} helperText={cityErrors.name ?? t('الاسم الذي سيظهر للعميلات والخبيرات.')} autoFocus /><TextField label={t('رمز المدينة')} value={cityCode} onChange={(event) => setCityCode(event.target.value.toUpperCase())} error={Boolean(cityErrors.code)} helperText={cityErrors.code ?? t('مثال: EG-ALX')} slotProps={{ htmlInput: { dir: 'ltr', maxLength: 15 } }} /></Stack></DialogContent>
         <DialogActions><Button onClick={() => setCityDialogOpen(false)}>{t('إلغاء')}</Button><Button variant="contained" disabled={cityCreateMutation.isPending} onClick={requestCityCreate}>{t('إنشاء')}</Button></DialogActions>
       </Dialog>
 
       <Dialog open={confirmingPolicy} onClose={() => setConfirmingPolicy(false)} aria-labelledby="policy-decision-title">
         <DialogTitle id="policy-decision-title">{t('تأكيد تعديل السياسة')}</DialogTitle>
-        <DialogContent><DialogContentText>{t('ستُحفظ مهلة القبول {{acceptance}} دقيقة والعمولة {{commission}}% كلقطتين للحجوزات التي تُنشأ لاحقًا. مهلة الدفع {{payment}} دقيقة ستُطبق عند قبول حجز pending وفق السياسة الحالية. السجلات السابقة لا تتغير.', { acceptance: acceptanceValue.trim(), commission: commissionValue.trim(), payment: paymentValue.trim() })}</DialogContentText></DialogContent>
+        <DialogContent><DialogContentText>{t('للحجوزات الجديدة: مهلة القبول {{acceptance}} دقيقة والعمولة {{commission}}%. وعند قبول أي حجز ينتظر ردّ الخبيرة، تكون مهلة الدفع {{payment}} دقيقة. لا تتغير المبالغ المسجّلة سابقًا.', { acceptance: acceptanceValue.trim(), commission: commissionValue.trim(), payment: paymentValue.trim() })}</DialogContentText></DialogContent>
         <DialogActions><Button onClick={() => setConfirmingPolicy(false)}>{t('تراجع')}</Button><Button variant="contained" disabled={policyMutation.isPending} onClick={() => policyMutation.mutate()}>{t('تأكيد الحفظ')}</Button></DialogActions>
       </Dialog>
 
       <Dialog open={confirmingCurrency} onClose={() => setConfirmingCurrency(false)} aria-labelledby="currency-decision-title">
         <DialogTitle id="currency-decision-title">{t('تأكيد تغيير عملة السوق')}</DialogTitle>
-        <DialogContent><Alert severity="warning" sx={{ mb: 2 }}>{t('هذا التغيير لا ينفذ أي تحويل عملات (FX). تبقى السجلات التاريخية بمبالغها وعملاتها الأصلية، وتصبح عروض الخبيرات بالعملة القديمة غير متاحة حتى تعيد كل خبيرة تسعيرها صراحةً بالعملة الجديدة.')}</Alert><DialogContentText>{t('ستتغير عملة السوق الحالية من {{from}} إلى {{to}} للحجوزات والعروض المؤهلة الجديدة فقط.', { from: settings?.currency ?? '', to: selectedCurrency })}</DialogContentText></DialogContent>
+        <DialogContent><Alert severity="warning" sx={{ mb: 2 }}>{t('لن تُحوّل المبالغ بين العملات. تحتفظ الحجوزات السابقة بمبالغها وعملاتها، وتختفي عروض الخبيرات بالعملة القديمة حتى تحدّث الخبيرات أسعارهن بالعملة الجديدة.')}</Alert><DialogContentText>{t('ستتغير عملة الأسعار والحجوزات الجديدة من {{from}} إلى {{to}}.', { from: settings?.currency ?? '', to: selectedCurrency })}</DialogContentText></DialogContent>
         <DialogActions><Button onClick={() => setConfirmingCurrency(false)}>{t('تراجع')}</Button><Button variant="contained" color="warning" disabled={currencyMutation.isPending} onClick={() => currencyMutation.mutate()}>{t('تأكيد تغيير العملة')}</Button></DialogActions>
       </Dialog>
     </Container>
