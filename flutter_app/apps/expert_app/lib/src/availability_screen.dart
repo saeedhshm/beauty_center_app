@@ -445,14 +445,20 @@ class _ExpertAvailabilityScreenState extends State<ExpertAvailabilityScreen> {
   }
 
   Widget _exceptionTile(AvailabilityExceptionItem item) {
+    final typeLabel = item.isUnavailable
+        ? context.lamsa.unavailableException
+        : context.lamsa.availableException;
+    final fullDayLabel = item.isUnavailable
+        ? context.lamsa.fullDayLeave
+        : context.lamsa.fullDayOpening;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         title: Text(item.date, textDirection: TextDirection.ltr),
         subtitle: Text(
           item.isFullDay
-              ? '${item.isUnavailable ? context.lamsa.unavailableException : context.lamsa.availableException} · ${context.lamsa.fullDayLeave}'
-              : '${item.isUnavailable ? context.lamsa.unavailableException : context.lamsa.availableException} · ${item.startTime} – ${item.endTime}',
+              ? '$typeLabel · $fullDayLabel'
+              : '$typeLabel · ${item.startTime} – ${item.endTime}',
         ),
         trailing: IconButton(
           key: ValueKey('exception-delete-${item.id}'),
@@ -708,7 +714,11 @@ class _ExceptionDialogState extends State<_ExceptionDialog> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(context.lamsa.fullDayLeave),
+              title: Text(
+                _type == 'available'
+                    ? context.lamsa.fullDayOpening
+                    : context.lamsa.fullDayLeave,
+              ),
               value: _fullDay,
               onChanged: (value) => setState(() => _fullDay = value),
             ),

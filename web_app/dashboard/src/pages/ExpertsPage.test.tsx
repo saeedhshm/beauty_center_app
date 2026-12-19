@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { ExpertDetailPage } from './ExpertDetailPage';
 import { ExpertsPage } from './ExpertsPage';
 import { RouterShell } from '../test/harness';
 import { errorBody, json } from '../test/http-stub';
+import { saveSession } from '../auth/session-store';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -97,5 +98,40 @@ describe('Experts review flow (mocked API responses, labeled)', () => {
     await user.click(screen.getByRole('button', { name: 'إيقاف الخبيرة' }));
     await user.click(screen.getByRole('button', { name: 'تأكيد' }));
     expect(await screen.findByText(/تغيّرت الحالة. حدّث الصفحة/)).toBeInTheDocument();
+  });
+
+  it('opens a private portfolio preview using the admin session, retries a failed read, and releases the URL on close', async () => {
+    saveSession({
+      accessToken: 'test-admin', refreshToken: 'test-refresh', tokenType: 'Bearer',
+      accessExpiresAt: '2030-01-01T00:00:00Z', refreshExpiresAt: '2030-02-01T00:00:00Z',
+      user: { id: 'admin', name: 'Admin', role: 'admin', phone: '', phoneVerified: true },
+    });
+    const previewUrl = 'blob:portfolio-test';
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => previewUrl;
+      static revokeObjectURL = revoke;
+    });
+    const image = { id: 'picture', sortOrder: 1, serviceId: null, url: '/api/v1/portfolio/picture/file' };
+    let reads = 0;
+    stubFetch(async (path, init) => {
+      if (path === `/api/v1/admin/experts/${expertId}`) return json({ data: { ...pendingExpert, portfolio: [image] } });
+      expect(path).toBe('/api/v1/admin/portfolio/picture/file');
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer test-admin');
+      reads++;
+      return reads === 1 ? errorBody('NOT_FOUND', 404) : new Response('synthetic', { headers: { 'Content-Type': 'image/png' } });
+    });
+    const user = userEvent.setup();
+    render(
+      <RouterShell initialPath={`/experts/${expertId}`}>
+        <Routes><Route path="/experts/:id" element={<ExpertDetailPage />} /></Routes>
+      </RouterShell>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'فتح الصورة' }));
+    const preview = within(await screen.findByRole('dialog'));
+    await user.click(await preview.findByRole('button', { name: 'إعادة المحاولة' }));
+    expect(await preview.findByRole('img', { name: 'صورة #1' })).toHaveAttribute('src', previewUrl);
+    await user.click(screen.getByRole('button', { name: 'إغلاق' }));
+    expect(revoke).toHaveBeenCalledWith(previewUrl);
   });
 });

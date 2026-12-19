@@ -24,10 +24,11 @@
 | `POST /experts/me/portfolio` | multipart بحقل `image` و`serviceId` الاختياري (يجب أن تكون الخدمة للخبيرة نفسها)؛ يعيد `{id, serviceId, sortOrder, url}` دون مفتاح التخزين |
 | `DELETE /experts/me/portfolio/:id` | حذف الصف ثم الكائن (204)؛ ملكية الجلسة فقط |
 | `GET /experts/:id/portfolio` | قائمة عامة لخبيرة قابلة للاكتشاف (المعتمدة الظاهرة)؛ غيرها 404 دون كشف الوجود |
-| `GET /portfolio/:id/file` | بايتات الصورة بنفس قاعدة الظهور، مع `Cache-Control: private` |
+| `GET /portfolio/:id/file` | صور الخبيرة الظاهرة متاحة للزائرة، والمالكة تستطيع قراءة صورها قبل النشر. القراءة بجلسة ترسل `private, no-store`، وتتباين الاستجابة حسب `Authorization`. |
+| `GET /admin/portfolio/:id/file` | رابط الصورة الذي يعيده ملف المراجعة الإداري؛ يتطلب جلسة مدير حتى للصور المنشورة. تستطيع اللوحة معاينة صور خبيرة قيد الاعتماد دون نشرها، مع `Cache-Control: private, no-store`. |
 | `POST /experts/me/identity-document` | multipart بحقل `document`؛ الاستبدال يحذف الكائن السابق، والمفتاح لا يظهر في أي استجابة |
-| `GET /experts/me/identity-document/file` | تنزيل المالكة لوثيقتها |
-| `GET /admin/experts/:id/identity-document/file` | تنزيل المدير للمراجعة؛ لا روابط عامة لوثائق الهوية أبدًا |
+| `GET /experts/me/identity-document/file` | تنزيل المالكة لوثيقتها مع `private, no-store` |
+| `GET /admin/experts/:id/identity-document/file` | تنزيل المدير للمراجعة مع `private, no-store`؛ لا روابط عامة لوثائق الهوية |
 
 - كتابة الصف وحفظ الكائن مرتبطان بتعويض: فشل الإدخال بعد الحفظ يحذف الكائن، وفشل الحفظ يمنع الإدخال. الأيتام المحتملة عند التعطل خارج النطاق الحالي.
 - لا تُسجل أسماء الملفات الأصلية أو المحتوى في logs؛ سجلات التشغيل أعداد وأكواد فقط.

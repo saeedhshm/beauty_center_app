@@ -780,12 +780,29 @@ paths:
   /api/v1/portfolio/{id}/file:
     get:
       operationId: downloadPortfolioFile
-      summary: Stream a portfolio image for its owner, admins, or public viewers
+      summary: Stream a discoverable portfolio image, or an unpublished image for its owner
+      security: [{}, { MobileBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Uuid'
       responses:
         '200':
           description: Image bytes with content type
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/admin/portfolio/{id}/file:
+    get:
+      operationId: reviewPortfolioImage
+      summary: Read private or published portfolio bytes during admin expert review
+      security: [{ AdminBearer: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Uuid'
+      responses:
+        '200':
+          description: Image bytes; private, no-store
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
         default:
           $ref: '#/components/responses/Error'
   /api/v1/experts/me/identity-document:
@@ -825,7 +842,7 @@ paths:
       security: [{ MobileBearer: [] }]
       responses:
         '200':
-          description: Own identity document bytes
+          description: Own identity document bytes; private, no-store
         default:
           $ref: '#/components/responses/Error'
   /api/v1/admin/experts/{id}/identity-document/file:
@@ -837,7 +854,7 @@ paths:
         - $ref: '#/components/parameters/Uuid'
       responses:
         '200':
-          description: Identity document bytes, never a public link
+          description: Identity document bytes; private, no-store
         default:
           $ref: '#/components/responses/Error'
   /api/v1/experts/me/availability:
@@ -1659,6 +1676,7 @@ components:
             id: { type: string, format: uuid }
     AvailabilityExceptionInput:
       type: object
+      description: Omitting both times or setting both to null opens the Cairo daytime window (09:00–22:00) for available, or closes the day for unavailable. Closures take precedence.
       additionalProperties: false
       required: [date, type]
       properties:

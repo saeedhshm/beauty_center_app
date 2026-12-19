@@ -205,7 +205,7 @@ export class CatalogService {
     return {
       ...profile,
       services,
-      portfolio: portfolio.map((row) => ({ ...row, url: `/api/v1/portfolio/${row.id}/file` })),
+      portfolio: portfolio.map((row) => ({ ...row, url: `/api/v1/admin/portfolio/${row.id}/file` })),
       identityDocument: { present: documentKey !== null },
     };
   }

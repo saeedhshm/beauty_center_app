@@ -612,6 +612,8 @@ paths:
     $ref: './catalog.openapi.yaml#/paths/~1api~1v1~1experts~1{id}~1portfolio'
   /api/v1/portfolio/{id}/file:
     $ref: './catalog.openapi.yaml#/paths/~1api~1v1~1portfolio~1{id}~1file'
+  /api/v1/admin/portfolio/{id}/file:
+    $ref: './catalog.openapi.yaml#/paths/~1api~1v1~1admin~1portfolio~1{id}~1file'
   /api/v1/experts/me/identity-document:
     $ref: './catalog.openapi.yaml#/paths/~1api~1v1~1experts~1me~1identity-document'
   /api/v1/experts/me/identity-document/file:

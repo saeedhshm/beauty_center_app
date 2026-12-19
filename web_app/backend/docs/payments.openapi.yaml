@@ -154,8 +154,8 @@ paths:
   /api/v1/admin/payments/late:
     get:
       operationId: listLatePayments
-      summary: Paid attempts whose booking never confirmed, for manual settlement review
-      description: Read-only review queue; late success is never auto-settled by this endpoint.
+      summary: Outstanding paid attempts on expired, cancelled or rejected bookings
+      description: Read-only queue for bookings closed without service. Normal confirmed or completed bookings and refunded receipts are excluded. No automatic settlement.
       security: [{ AdminBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -181,7 +181,7 @@ paths:
                             - type: object
                               required: [bookingStatus]
                               properties:
-                                bookingStatus: { type: string }
+                                bookingStatus: { type: string, enum: [expired, cancelled, rejected] }
                       pagination:
                         type: object
                         required: [page, limit, hasNext]

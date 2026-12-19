@@ -86,6 +86,7 @@ it('uploads, lists, serves and deletes portfolio images with owner-only writes',
   const file = await request(h.app).get(`/api/v1/portfolio/${created.body.data.id}/file`);
   expect(file.status).toBe(200);
   expect(file.headers['content-type']).toBe('image/png');
+  expect(file.headers['cache-control']).toBe('private, max-age=3600');
   expect(Buffer.compare(file.body, png)).toBe(0);
   // Another expert can neither delete nor upload into this portfolio.
   expect((await request(h.app).delete(`/api/v1/experts/me/portfolio/${created.body.data.id}`).auth(other.data.accessToken, { type: 'bearer' })).status).toBe(404);
@@ -94,6 +95,31 @@ it('uploads, lists, serves and deletes portfolio images with owner-only writes',
   const gone = await request(h.app).delete(`/api/v1/experts/me/portfolio/${created.body.data.id}`).auth(expert.data.accessToken, { type: 'bearer' });
   expect(gone.status).toBe(204);
   expect((await request(h.app).get(`/api/v1/portfolio/${created.body.data.id}/file`)).status).toBe(404);
+});
+
+it('serves pending portfolio bytes through the admin review URL and keeps them private on public routes', async () => {
+  const h = harness();
+  const owner = (await h.register('expert')).data;
+  const customer = (await h.register()).data;
+  const admin = await h.admin();
+  const bearer = { type: 'bearer' } as const;
+  const uploaded = await request(h.app).post('/api/v1/experts/me/portfolio')
+    .auth(owner.accessToken, bearer).attach('image', png, 'sample.png').expect(201);
+  const image = uploaded.body.data;
+  const detail = await request(h.app).get(`/api/v1/admin/experts/${owner.user.id}`).auth(admin.accessToken, bearer).expect(200);
+  const reviewUrl = `/api/v1/admin/portfolio/${image.id}/file`;
+  expect(detail.body.data).toMatchObject({ approvalStatus: 'pending', portfolio: [{ id: image.id, url: reviewUrl }] });
+  const reviewed = await request(h.app).get(reviewUrl).auth(admin.accessToken, bearer).expect(200);
+  expect(reviewed.body).toEqual(png);
+  expect(reviewed.headers['cache-control']).toContain('no-store');
+  await request(h.app).get(reviewUrl).expect(401);
+  await request(h.app).get(reviewUrl).auth(customer.accessToken, bearer).expect(401);
+  await request(h.app).get(`/api/v1/admin/portfolio/${randomUUID()}/file`).auth(admin.accessToken, bearer).expect(404);
+  await request(h.app).get(image.url).expect(404);
+  await request(h.app).get(image.url).auth(customer.accessToken, bearer).expect(404);
+  const owned = await request(h.app).get(image.url).auth(owner.accessToken, bearer).expect(200);
+  expect(owned.headers['cache-control']).toContain('no-store');
+  expect(owned.headers.vary).toContain('Authorization');
 });
 
 it('rejects non-images, oversized files and unknown services', async () => {
@@ -127,9 +153,11 @@ it('keeps identity documents private to the owner and admins', async () => {
   const adminFile = await request(h.app).get(`/api/v1/admin/experts/${expert.data.user.id}/identity-document/file`).auth(adminToken, { type: 'bearer' });
   expect(adminFile.status).toBe(200);
   expect(adminFile.headers['content-type']).toBe('application/pdf');
+  expect(adminFile.headers['cache-control']).toBe('private, no-store');
   expect(Buffer.compare(adminFile.body, pdf)).toBe(0);
   const ownerFile = await request(h.app).get('/api/v1/experts/me/identity-document/file').auth(expert.data.accessToken, { type: 'bearer' });
   expect(ownerFile.status).toBe(200);
+  expect(ownerFile.headers['cache-control']).toBe('private, no-store');
   expect((await request(h.app).get(`/api/v1/admin/experts/${expert.data.user.id}/identity-document/file`).auth(customer.data.accessToken, { type: 'bearer' })).status).toBe(401);
   // Replacing the document removes the previous object from storage.
   const stored = await pool.query('select identity_document_key from expert_profiles where user_id = $1', [expert.data.user.id]);

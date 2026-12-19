@@ -43,7 +43,7 @@ export const exceptionSchema = z.object({
 }).strict().refine((v) => (v.startTime === null) === (v.endTime === null), {
   message: 'أرسلي وقتي البداية والنهاية معًا أو اتركيهما فارغين ليوم كامل',
   path: ['startTime'],
-}).refine((v) => v.startTime === null || minutesOf(v.startTime) < minutesOf(v.endTime!), {
+}).refine((v) => v.startTime === null || v.endTime === null || minutesOf(v.startTime) < minutesOf(v.endTime), {
   message: 'وقت البداية يجب أن يسبق وقت النهاية داخل اليوم نفسه',
   path: ['endTime'],
 });

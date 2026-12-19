@@ -2,22 +2,51 @@ import {
   Alert, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogContentText,
   DialogTitle, Divider, Paper, Stack, Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
-import { approveExpert, downloadIdentityDocument, getExpert, suspendExpert } from '../api/experts';
+import { approveExpert, downloadIdentityDocument, getExpert, getPortfolioImage, suspendExpert } from '../api/experts';
+import type { PortfolioItem } from '../api/types';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/QueryState';
 import { APPROVAL_STATUS_LABELS, approvalStatusTone, describeApiError, formatMoney } from '../fmt/format';
 import { useI18n } from '../i18n/i18n';
 
 type Decision = 'approve' | 'suspend' | null;
 
+function PortfolioPreview({ image, onClose }: { image: PortfolioItem; onClose: () => void }) {
+  const { t } = useI18n();
+  const { data, error, isLoading, refetch } = useQuery({
+    queryKey: ['admin-portfolio-image', image.id],
+    queryFn: () => getPortfolioImage(image.id),
+    gcTime: 0,
+  });
+  const showImage = useCallback((element: HTMLImageElement | null) => {
+    if (!data || !element) return;
+    const url = URL.createObjectURL(data);
+    element.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [data]);
+  const label = t('صورة #{{order}}', { order: image.sortOrder });
+  return (
+    <Dialog open onClose={onClose} aria-labelledby="portfolio-preview-title" maxWidth="md">
+      <DialogTitle id="portfolio-preview-title">{label}</DialogTitle>
+      <DialogContent>
+        {isLoading && <LoadingState label={t('جارٍ تحميل الصورة')} />}
+        {error && <ErrorState error={error} onRetry={() => void refetch()} />}
+        {data && !error && <img ref={showImage} alt={label} style={{ maxWidth: '100%', maxHeight: '70vh' }} />}
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>{t('إغلاق')}</Button></DialogActions>
+    </Dialog>
+  );
+}
+
 export function ExpertDetailPage() {
   const { t } = useI18n();
   const { id = '' } = useParams();
   const queryClient = useQueryClient();
   const [decision, setDecision] = useState<Decision>(null);
+  const [imageId, setImageId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [docState, setDocState] = useState<{ open: boolean; message: string | null }>({ open: false, message: null });
   const query = useQuery({
@@ -52,6 +81,7 @@ export function ExpertDetailPage() {
   };
 
   const expert = query.data;
+  const image = expert?.portfolio.find((item) => item.id === imageId);
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <PageHeader
@@ -117,7 +147,7 @@ export function ExpertDetailPage() {
                   {expert.portfolio.map((item) => (
                     <Typography key={item.id}>
                        {t('صورة #{{order}}', { order: item.sortOrder })}{item.serviceId ? ` · ${t('خدمة #{{id}}', { id: item.serviceId })}` : ''} ·{' '}
-                       <a href={item.url} target="_blank" rel="noopener noreferrer">{t('فتح الصورة')}</a>
+                       <Button size="small" onClick={() => setImageId(item.id)}>{t('فتح الصورة')}</Button>
                     </Typography>
                   ))}
                 </Stack>
@@ -135,6 +165,7 @@ export function ExpertDetailPage() {
         </Stack>
       )}
       {!query.isLoading && !query.error && !query.data && <EmptyState title={t('الخبيرة غير موجودة')} />}
+      {image && <PortfolioPreview key={image.id} image={image} onClose={() => setImageId(null)} />}
       <Dialog open={decision !== null} onClose={() => setDecision(null)} aria-labelledby="expert-decision-title">
         <DialogTitle id="expert-decision-title">{decision === 'approve' ? t('تأكيد الاعتماد') : t('تأكيد إيقاف الخبيرة')}</DialogTitle>
         <DialogContent>

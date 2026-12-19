@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, lte, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.js';
 import { users } from '../../db/schema/core.js';
 import { adminAuditLogs } from '../../db/schema/admin.js';
@@ -141,11 +141,11 @@ export class PaymentRepository {
       .limit(page.limit + 1).offset((page.page - 1) * page.limit);
   }
 
-  /** Paid attempts whose booking never confirmed: review queue, never auto-settled. */
+  /** Outstanding receipts on bookings closed without service. A completion is a normal settlement. */
   latePayments(page: Page) {
     return this.db.select({ ...paymentFields, bookingStatus: bookings.status }).from(payments)
       .innerJoin(bookings, eq(bookings.id, payments.bookingId))
-      .where(and(eq(payments.status, 'paid'), ne(bookings.status, 'confirmed')))
+      .where(and(eq(payments.status, 'paid'), inArray(bookings.status, ['expired', 'cancelled', 'rejected'])))
       .orderBy(desc(payments.createdAt), asc(payments.id))
       .limit(page.limit + 1).offset((page.page - 1) * page.limit);
   }

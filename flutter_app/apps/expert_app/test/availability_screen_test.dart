@@ -309,25 +309,35 @@ void main() {
     expect(gateway.addedDate, isNull);
   });
 
-  testWidgets('valid full-day exception is created', (tester) async {
-    final gateway = _AvailabilityGateway(weeklyValue: const []);
-    await tester.pumpWidget(
-      _app(ExpertAvailabilityScreen(availability: gateway)),
-    );
-    await tester.pumpAndSettle();
-    await openExceptionDialog(tester);
+  testWidgets(
+    'a full-day opening shows Cairo working hours and saves without clock fields',
+    (tester) async {
+      final gateway = _AvailabilityGateway(weeklyValue: const []);
+      await tester.pumpWidget(
+        _app(ExpertAvailabilityScreen(availability: gateway)),
+      );
+      await tester.pumpAndSettle();
+      await openExceptionDialog(tester);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('exception-date')),
-      '2099-01-01',
-    );
-    await tester.tap(find.text('إضافة استثناء').last);
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('exception-type')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('متاح استثنائيًا').last);
+      await tester.pumpAndSettle();
+      const fullDay = 'يوم عمل كامل (09:00–22:00 بتوقيت القاهرة)';
+      expect(find.text(fullDay), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('exception-date')),
+        '2099-01-01',
+      );
+      await tester.tap(find.text('إضافة استثناء').last);
+      await tester.pumpAndSettle();
 
-    expect(gateway.addedDate, '2099-01-01');
-    expect(gateway.addedStart, isNull);
-    expect(find.text('2099-01-01'), findsOneWidget);
-  });
+      expect(gateway.addedDate, '2099-01-01');
+      expect(gateway.addedStart, isNull);
+      expect(gateway.addedEnd, isNull);
+      expect(find.text('متاح استثنائيًا · $fullDay'), findsOneWidget);
+    },
+  );
 
   testWidgets('valid partial exception is created with both times', (
     tester,

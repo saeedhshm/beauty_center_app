@@ -411,6 +411,9 @@ class LamsaLocalizations {
   String get addException => isArabic ? 'إضافة استثناء' : 'Add exception';
   String get exceptionDate => isArabic ? 'التاريخ' : 'Date';
   String get fullDayLeave => isArabic ? 'إجازة يوم كامل' : 'Full-day leave';
+  String get fullDayOpening => isArabic
+      ? 'يوم عمل كامل (09:00–22:00 بتوقيت القاهرة)'
+      : 'Full working day (09:00–22:00 Cairo time)';
   String get availableException =>
       isArabic ? 'متاح استثنائيًا' : 'Exceptionally available';
   String get unavailableException => isArabic ? 'مغلق' : 'Unavailable';

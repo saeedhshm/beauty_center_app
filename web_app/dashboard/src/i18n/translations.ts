@@ -234,6 +234,8 @@ const english: Record<string, string> = {
   'لم تضف الخبيرة صورًا إلى معرضها بعد.': 'No portfolio images yet.',
   'صورة #{{order}}': 'Image #{{order}}',
   'فتح الصورة': 'Open image',
+  'جارٍ تحميل الصورة': 'Loading image',
+  'إغلاق': 'Close',
   'وثيقة الهوية متاحة للمراجعة الخاصة.': 'The identity document is uploaded and stored privately.',
   'عرض الوثيقة للمراجعة': 'View document for review',
   'لا توجد وثيقة هوية مرفوعة.': 'No identity document uploaded.',

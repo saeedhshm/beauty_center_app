@@ -32,6 +32,7 @@ export function adminMediaRoutes(service: MediaService, auth: AuthService) {
   const router = Router();
   const c = mediaControllers(service);
   router.use(authenticate(auth, 'admin'), authorize('admin'));
+  router.get('/portfolio/:id/file', c.portfolioFile);
   router.get('/experts/:id/identity-document/file', c.identityDocumentFile);
   return router;
 }

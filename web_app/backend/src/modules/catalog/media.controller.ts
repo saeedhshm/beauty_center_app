@@ -20,10 +20,11 @@ function uploaded(req: unknown): UploadedFile | undefined {
   return { buffer: file.buffer, mimetype: file.mimetype, size: file.size };
 }
 
-function sendFile(res: Parameters<RequestHandler>[1], object: StoredObject) {
+function sendFile(res: Response, object: StoredObject, cacheControl = 'private, no-store') {
+  res.vary('Authorization');
   res.setHeader('Content-Type', object.contentType);
   res.setHeader('Content-Length', object.size);
-  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('Cache-Control', cacheControl);
   res.send(object.buffer);
 }
 
@@ -43,7 +44,9 @@ export function mediaControllers(service: MediaService) {
       res.json({ data: await service.listPortfolio(viewerOf(res), uuidSchema.parse(req.params.id)), requestId: res.locals.requestId });
     },
     portfolioFile: async (req, res) => {
-      sendFile(res, await service.portfolioFile(viewerOf(res), uuidSchema.parse(req.params.id)));
+      const viewer = viewerOf(res);
+      const file = await service.portfolioFile(viewer, uuidSchema.parse(req.params.id));
+      sendFile(res, file, viewer ? undefined : 'private, max-age=3600');
     },
     uploadIdentityDocument: async (req, res) => {
       res.json({ data: await service.uploadIdentityDocument(requireViewer(res), uploaded(req)), requestId: res.locals.requestId });

@@ -145,6 +145,40 @@ it('validates weekly schedules and reflects exceptions in offered slots', async 
   expect((await request(h.app).get(`/api/v1/experts/${randomUUID()}/slots`).query({ serviceId: service.id, from, to })).status).toBe(404);
 });
 
+it('books a full-day opening on a normally closed date, respecting Cairo hours, closures and reservations', async () => {
+  const h = await harness();
+  const { expert, customer, address, service } = await h.readyExpert(60);
+  const bearer = { type: 'bearer' } as const;
+  const date = tomorrowCairo();
+  const except = (body: object) => request(h.app).post('/api/v1/experts/me/availability-exceptions')
+    .auth(expert.accessToken, bearer).send({ date, ...body });
+  const list = async (): Promise<Array<{ startsAt: string; endsAt: string }>> => {
+    const response = await request(h.app).get(`/api/v1/experts/${expert.user.id}/slots`)
+      .query({ serviceId: service.id, from: date, to: date }).expect(200);
+    return response.body.data.days[0].slots;
+  };
+  await request(h.app).put('/api/v1/experts/me/availability').auth(expert.accessToken, bearer).send({ slots: [] }).expect(200);
+  expect(await list()).toEqual([]);
+  await except({ type: 'available', startTime: '09:00' }).expect(422);
+  const added = await except({ type: 'available' }).expect(201);
+  expect(added.body.data).toMatchObject({ type: 'available', startTime: null, endTime: null });
+  const slots = await list();
+  const cairoClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
+  expect(cairoClock.format(new Date(slots[0]!.startsAt))).toBe('09:00');
+  expect(cairoClock.format(new Date(slots.at(-1)!.endsAt))).toBe('22:00');
+  await except({ type: 'unavailable', startTime: '09:00', endTime: '10:00' }).expect(201);
+  const open = await list();
+  expect(cairoClock.format(new Date(open[0]!.startsAt))).toBe('10:00');
+  const book = (startsAt: string) => request(h.app).post('/api/v1/bookings').auth(customer.accessToken, bearer)
+    .send({ expertId: expert.user.id, serviceId: service.id, addressId: address.id, startsAt });
+  await book(slots[0]!.startsAt).expect(409);
+  const created = await book(open[0]!.startsAt).expect(201);
+  await request(h.app).post(`/api/v1/bookings/${created.body.data.id}/accept`).auth(expert.accessToken, bearer).expect(200);
+  expect(cairoClock.format(new Date((await list())[0]!.startsAt))).toBe('11:00');
+  await except({ type: 'unavailable' }).expect(201);
+  expect(await list()).toEqual([]);
+});
+
 it('creates pending bookings with server snapshots and accepts them through the expert', async () => {
   const h = await harness();
   const { expert, customer, service, address } = await h.readyExpert();

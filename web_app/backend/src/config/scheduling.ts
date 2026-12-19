@@ -1,7 +1,6 @@
 export const MARKET_TIME_ZONE = 'Africa/Cairo';
 
-// Proposed daytime default while exact day boundaries stay undecided.
-// Documented in docs/bookings.md; enforced for schedule input and slot output.
+// Cairo daytime window for weekly hours, full-day openings and bookable slots.
 export const DAYTIME_START_MINUTES = 9 * 60;
 export const DAYTIME_END_MINUTES = 22 * 60;
 // Grid step for offered slot start times. Buffer time between bookings stays 0

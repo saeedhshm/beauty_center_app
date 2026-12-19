@@ -40,11 +40,8 @@ function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number) {
 
 /**
  * Working intervals for one local date, in minutes.
- * Weekly schedule first, then every unavailable exception is subtracted
- * (a full-day block clears the day). Available extras are added only outside
- * blocked time: unavailable always wins, including partial-against-partial
- * overlaps and extras on a fully blocked day. Everything is clipped to the
- * daytime window.
+ * Add openings to the weekly schedule, then subtract closures so unavailable
+ * always wins. A full-day opening uses the same daytime window as bookings.
  */
 export function workingIntervals(
   weekday: number,
@@ -54,23 +51,17 @@ export function workingIntervals(
   let intervals: Interval[] = weekly
     .filter((slot) => slot.dayOfWeek === weekday)
     .map((slot) => [minutesOf(slot.startTime.slice(0, 5)), minutesOf(slot.endTime.slice(0, 5))]);
-  const blocked: Interval[] = [];
-  const fullDayBlocked = dayExceptions.some((e) => e.type === 'unavailable' && e.startTime === null);
-  if (fullDayBlocked) {
-    intervals = [];
-    blocked.push([0, 24 * 60]);
+  for (const e of dayExceptions) {
+    if (e.type !== 'available') continue;
+    if (e.startTime === null && e.endTime === null) intervals.push([DAYTIME_START_MINUTES, DAYTIME_END_MINUTES]);
+    else if (e.startTime !== null && e.endTime !== null) {
+      intervals.push([minutesOf(e.startTime.slice(0, 5)), minutesOf(e.endTime.slice(0, 5))]);
+    }
   }
   for (const e of dayExceptions) {
-    if (e.type !== 'unavailable' || e.startTime === null || e.endTime === null) continue;
-    const cut: Interval = [minutesOf(e.startTime.slice(0, 5)), minutesOf(e.endTime.slice(0, 5))];
-    blocked.push(cut);
-    intervals = subtract(intervals, cut);
-  }
-  for (const e of dayExceptions) {
-    if (e.type !== 'available' || e.startTime === null || e.endTime === null) continue;
-    let extra: Interval[] = [[minutesOf(e.startTime.slice(0, 5)), minutesOf(e.endTime.slice(0, 5))]];
-    for (const cut of blocked) extra = extra.flatMap((slot) => subtract([slot], cut));
-    intervals.push(...extra);
+    if (e.type !== 'unavailable') continue;
+    if (e.startTime === null) return [];
+    if (e.endTime !== null) intervals = subtract(intervals, [minutesOf(e.startTime.slice(0, 5)), minutesOf(e.endTime.slice(0, 5))]);
   }
   const clipped = intervals
     .map(([s, e]): Interval => [Math.max(s, DAYTIME_START_MINUTES), Math.min(e, DAYTIME_END_MINUTES)])

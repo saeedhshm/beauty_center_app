@@ -166,7 +166,7 @@ it('rolls back a failed audit and commits exactly one audited outbox retry under
   expect(audit.rows).toEqual([{ action: 'outbox.retried', actor_id: h.admin.user.id }]);
 });
 
-it('lists late paid attempts without settling them', async () => {
+it('lists outstanding late receipts after expiry or cancellation, but never normal completed work', async () => {
   const h = await harness();
   const adminAuth = { type: 'bearer' } as const;
   const { expert, service } = await h.readyExpert();
@@ -175,22 +175,43 @@ it('lists late paid attempts without settling them', async () => {
     .send({ cityId: h.cityId, label: 'home', addressText: 'Cairo synthetic address', lat: '30.044400', lng: '31.235700', isDefault: true })).body.data;
   const from = tomorrowCairo();
   const slots = (await request(h.app).get(`/api/v1/experts/${expert.user.id}/slots`).query({ serviceId: service.id, from, to: from })).body.data.days[0].slots;
-  const booking = (await request(h.app).post('/api/v1/bookings').auth(customer.accessToken, adminAuth)
-    .send({ expertId: expert.user.id, serviceId: service.id, addressId: address.id, startsAt: slots[0].startsAt })).body.data;
-  expect((await request(h.app).post(`/api/v1/bookings/${booking.id}/accept`).auth(expert.accessToken, adminAuth)).status).toBe(200);
-  const intent = (await request(h.app).post(`/api/v1/bookings/${booking.id}/payments`).auth(customer.accessToken, adminAuth)).body.data;
-  await pool.query("update bookings set expires_at = now() - interval '1 minute' where id = $1", [booking.id]);
-  const paid = await request(h.app).post('/api/v1/webhooks/payments/demo').send({
-    paymentId: intent.payment.id, eventId: `evt-${randomUUID()}`, outcome: 'paid',
-    amount: booking.totalAmount, currency: 'EGP', token: intent.callbackToken,
-  });
-  expect(paid.body.data.confirmed).toBe(false);
-  const late = await request(h.app).get('/api/v1/admin/payments/late').auth(h.admin.accessToken, adminAuth);
-  expect(late.status).toBe(200);
-  expect(late.body.data.items.map((p: { id: string }) => p.id)).toContain(intent.payment.id);
-  const row = late.body.data.items.find((p: { id: string }) => p.id === intent.payment.id);
-  expect(row).toMatchObject({ status: 'paid', bookingStatus: 'expired' });
-  expect(row).not.toHaveProperty('callbackTokenHash');
+  async function startPayment() {
+    const created = await request(h.app).post('/api/v1/bookings').auth(customer.accessToken, adminAuth)
+      .send({ expertId: expert.user.id, serviceId: service.id, addressId: address.id, startsAt: slots[0].startsAt }).expect(201);
+    const booking = created.body.data;
+    await request(h.app).post(`/api/v1/bookings/${booking.id}/accept`).auth(expert.accessToken, adminAuth).expect(200);
+    const { body } = await request(h.app).post(`/api/v1/bookings/${booking.id}/payments`).auth(customer.accessToken, adminAuth).expect(201);
+    const { payment, callbackToken } = body.data;
+    return {
+      bookingId: booking.id, paymentId: payment.id,
+      pay: () => request(h.app).post('/api/v1/webhooks/payments/demo').send({
+        paymentId: payment.id, eventId: `evt-${randomUUID()}`, outcome: 'paid',
+        amount: booking.totalAmount, currency: booking.currency, token: callbackToken,
+      }).expect(200),
+    };
+  }
+  const queue = () => request(h.app).get('/api/v1/admin/payments/late').auth(h.admin.accessToken, adminAuth).query({ limit: 50 }).expect(200);
+  const expired = await startPayment();
+  await pool.query("update bookings set expires_at = now() - interval '1 minute' where id = $1", [expired.bookingId]);
+  expect((await expired.pay()).body.data.confirmed).toBe(false);
+  const cancelled = await startPayment();
+  await request(h.app).post(`/api/v1/bookings/${cancelled.bookingId}/cancel`).auth(customer.accessToken, adminAuth).send({}).expect(200);
+  expect((await cancelled.pay()).body.data.confirmed).toBe(false);
+
+  const normal = await startPayment();
+  expect((await normal.pay()).body.data.confirmed).toBe(true);
+  const normalReceipt = expect.objectContaining({ id: normal.paymentId });
+  expect((await queue()).body.data.items).not.toContainEqual(normalReceipt);
+  await request(h.app).post(`/api/v1/bookings/${normal.bookingId}/complete`).auth(expert.accessToken, adminAuth).expect(200);
+  const { items } = (await queue()).body.data;
+  expect(items).not.toContainEqual(normalReceipt);
+  expect(items).toContainEqual(expect.objectContaining({ id: expired.paymentId, status: 'paid', bookingStatus: 'expired' }));
+  expect(items).toContainEqual(expect.objectContaining({ id: cancelled.paymentId, status: 'paid', bookingStatus: 'cancelled' }));
+  expect(JSON.stringify(items)).not.toContain('callbackTokenHash');
+  await request(h.app).post(`/api/v1/admin/payments/${expired.paymentId}/refund`).auth(h.admin.accessToken, adminAuth).send({}).expect(200);
+  expect((await queue()).body.data.items).not.toContainEqual(expect.objectContaining({ id: expired.paymentId }));
+  const paidDetail = await request(h.app).get(`/api/v1/admin/payments/${normal.paymentId}`).auth(h.admin.accessToken, adminAuth).expect(200);
+  expect(paidDetail.body.data).toMatchObject({ status: 'paid', booking: { status: 'completed' } });
   expect((await request(h.app).get('/api/v1/admin/payments/late').auth(customer.accessToken, adminAuth)).status).toBe(401);
 });
 

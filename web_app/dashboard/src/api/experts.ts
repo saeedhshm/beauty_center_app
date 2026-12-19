@@ -28,6 +28,10 @@ export function suspendExpert(id: string) {
   return apiRequest<unknown>(`/api/v1/admin/experts/${id}/suspend`, { method: 'POST' });
 }
 
+export function getPortfolioImage(id: string) {
+  return apiBlob(`/api/v1/admin/portfolio/${encodeURIComponent(id)}/file`);
+}
+
 export async function downloadIdentityDocument(id: string): Promise<{ blobUrl: string; contentType: string }> {
   const blob = await apiBlob(`/api/v1/admin/experts/${id}/identity-document/file`);
   return { blobUrl: URL.createObjectURL(blob), contentType: blob.type || 'application/octet-stream' };
