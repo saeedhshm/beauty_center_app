@@ -59,9 +59,7 @@ paths:
         - name: expertId
           in: query
           schema: { type: string, format: uuid }
-        - name: transferred
-          in: query
-          schema: { type: boolean }
+        - $ref: '#/components/parameters/Transferred'
       responses:
         '200':
           $ref: '#/components/responses/PayoutPage'
@@ -160,6 +158,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Transferred'
       responses:
         '200':
           $ref: '#/components/responses/PayoutPage'
@@ -216,6 +215,11 @@ components:
   parameters:
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+    Transferred:
+      name: transferred
+      in: query
+      description: Use true for transferred payouts, false for recorded but untransferred payouts, or omit for both.
+      schema: { type: boolean }
     Uuid: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
   responses:
     Error:

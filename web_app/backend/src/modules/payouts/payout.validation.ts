@@ -17,7 +17,7 @@ export const payoutCreateSchema = z.object({
 
 export const payoutListQuery = pageSchema.extend({
   expertId: uuidSchema.optional(),
-  transferred: z.coerce.boolean().optional(),
+  transferred: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
 }).strict();
 export type PayoutListQuery = z.infer<typeof payoutListQuery>;
 

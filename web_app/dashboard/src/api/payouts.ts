@@ -17,6 +17,7 @@ export interface PayoutBooking {
   status: string;
   startsAt: string;
   endsAt: string;
+  timeZone?: string;
   totalAmount: string;
   expertEarning: string;
   currency: string;

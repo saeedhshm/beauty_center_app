@@ -502,6 +502,7 @@ const english: Record<string, string> = {
   'تعيد المحاولة الإشعار إلى قائمة الإرسال. قد يستغرق إرساله بعض الوقت، وتُحفظ المحاولة في سجل التدقيق.': 'Retrying returns the row to the queue with a new attempt budget and is audited; delivery itself runs in the worker.',
   'جارٍ تحميل الإشعارات': 'Loading deliveries',
   'لا توجد إشعارات تعذّر إرسالها': 'No failed deliveries',
+  'لا توجد نتائج في هذه الصفحة': 'No results on this page',
   'لا توجد إشعارات تحتاج إلى إعادة المحاولة الآن.': 'All queued items are delivered or being retried.',
   'الحدث': 'Event',
   'المحاولات': 'Attempts',

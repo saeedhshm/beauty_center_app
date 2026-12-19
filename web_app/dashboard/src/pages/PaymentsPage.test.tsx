@@ -35,8 +35,9 @@ const paidDetail = {
     customerId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
     expertId: 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff',
     status: 'confirmed',
-    startsAt: '2026-10-20T10:00:00.000Z',
-    endsAt: '2026-10-20T11:00:00.000Z',
+    startsAt: '2026-01-15T07:00:00.000Z',
+    endsAt: '2026-01-15T08:00:00.000Z',
+    timeZone: 'Asia/Riyadh',
     totalAmount: '300.50',
     currency: 'EGP',
     expiresAt: null,
@@ -86,14 +87,24 @@ describe('Payments operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText('مدفوعة')).toBeInTheDocument();
+    expect(screen.getByText(/١٠:٠٠ ص.*١١:٠٠ ص \(Asia\/Riyadh\)/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'ردّ المبلغ كاملًا' }));
     expect(await screen.findByText(/قد يؤدي ردّ المبلغ إلى إلغاء الحجز/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تأكيد ردّ المبلغ' }));
     await waitFor(() => expect(screen.getByText('مستردة')).toBeInTheDocument());
   });
 
-    it('shows conflict guidance when refund races a linked payout', async () => {
+  it('labels the period as UTC when an older API omits the booking zone', async () => {
+    stubFetch(async () => json({ data: { ...paidDetail, booking: { ...paidDetail.booking, timeZone: undefined } } }));
+    render(
+      <RouterShell initialPath={`/payments/${paymentId}`} locale="en">
+        <Routes><Route path="/payments/:id" element={<PaymentDetailPage />} /></Routes>
+      </RouterShell>,
+    );
+    expect(await screen.findByText(/07:00.*08:00 \(UTC\)/)).toBeInTheDocument();
+  });
 
+  it('shows conflict guidance when refund races a linked payout', async () => {
     stubFetch(async (path, init) => {
       if (path === `/api/v1/admin/payments/${paymentId}`) {
         return json({ data: paidDetail, requestId: 'r' });

@@ -15,8 +15,9 @@ const payoutId = '44444444-5555-6666-7777-888888888888';
 const eligibleRow = {
   id: 'dddddddd-eeee-ffff-0000-111111111111',
   status: 'completed',
-  startsAt: '2026-10-20T10:00:00.000Z',
-  endsAt: '2026-10-20T11:00:00.000Z',
+  startsAt: '2026-01-15T07:00:00.000Z',
+  endsAt: '2026-01-15T08:00:00.000Z',
+  timeZone: 'Asia/Riyadh',
   totalAmount: '300.50',
   expertEarning: '240.40',
   currency: 'EGP',
@@ -64,6 +65,7 @@ describe('Payouts operations flow (mocked API responses, labeled)', () => {
     await user.type(screen.getByLabelText('معرف الخبيرة'), expertId);
     await user.click(screen.getByRole('button', { name: 'عرض الحجوزات المؤهلة' }));
     const row = await screen.findByRole('row', { name: /#ddddd/ });
+    expect(within(row).getByText(/١٠:٠٠ ص \(Asia\/Riyadh\)/)).toBeInTheDocument();
     await user.click(within(row).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'إنشاء تحويل للحجوزات المحددة' }));
     await waitFor(() => expect(calls.some((call) => call === 'POST /api/v1/admin/payouts')).toBe(true));
@@ -89,6 +91,7 @@ describe('Payouts operations flow (mocked API responses, labeled)', () => {
       </RouterShell>,
     );
     expect(await screen.findByText('مسجلة')).toBeInTheDocument();
+    expect(screen.getByText(/١٠:٠٠ ص \(Asia\/Riyadh\)/)).toBeInTheDocument();
     expect(screen.getByText(/يتم التحويل البنكي خارج اللوحة/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تسجيل التحويل اليدوي' }));
     await user.type(screen.getByLabelText('مرجع التحويل'), 'bank-ops-7');

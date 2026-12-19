@@ -93,12 +93,15 @@ it('drives the D4 money journey: payment file, refund guard, eligible list, payo
   const h = await harness();
   const adminAuth = { type: 'bearer' } as const;
   const { expert, customer, booking, paymentId } = await h.settledBooking();
+  // Represent a historical zone different from today's launch market.
+  await pool.query("update bookings set time_zone = 'Asia/Riyadh' where id = $1", [booking.id]);
+  const snapshot = { id: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt, timeZone: 'Asia/Riyadh' };
 
   // Payment file: enriched read, no provider secrets, RBAC enforced.
   const file = await request(h.app).get(`/api/v1/admin/payments/${paymentId}`).auth(h.admin.accessToken, adminAuth);
   expect(file.status).toBe(200);
   expect(file.body.data).toMatchObject({ id: paymentId, bookingId: booking.id, status: 'paid', amount: booking.totalAmount });
-  expect(file.body.data.booking).toMatchObject({ id: booking.id, status: 'completed', totalAmount: booking.totalAmount });
+  expect(file.body.data.booking).toMatchObject({ ...snapshot, status: 'completed', totalAmount: booking.totalAmount });
   expect(file.text).not.toContain('callbackTokenHash');
   expect((await request(h.app).get(`/api/v1/admin/payments/${paymentId}`).auth(customer.accessToken, adminAuth)).status).toBe(401);
   expect((await request(h.app).get('/api/v1/admin/payments/00000000-0000-0000-0000-000000000000').auth(h.admin.accessToken, adminAuth)).status).toBe(404);
@@ -108,7 +111,7 @@ it('drives the D4 money journey: payment file, refund guard, eligible list, payo
   // Eligible list mirrors the creation predicate; creating drains it.
   const eligible = await request(h.app).get('/api/v1/admin/payouts/eligible').auth(h.admin.accessToken, adminAuth).query({ expertId: expert.user.id });
   expect(eligible.status).toBe(200);
-  expect(eligible.body.data.bookings.map((b: { id: string }) => b.id)).toContain(booking.id);
+  expect(eligible.body.data.bookings).toEqual([expect.objectContaining(snapshot)]);
   expect((await request(h.app).get('/api/v1/admin/payouts/eligible').auth(h.admin.accessToken, adminAuth).query({ expertId: customer.user.id })).status).toBe(404);
   const second = await h.settledBooking();
   const [first, concurrent] = await Promise.all([
@@ -123,6 +126,9 @@ it('drives the D4 money journey: payment file, refund guard, eligible list, payo
     .send({ expertId: expert.user.id, bookingIds: [booking.id] });
   expect(created.status).toBe(201);
   expect(created.body.data).toMatchObject({ expertId: expert.user.id, currency: 'EGP', transferredAt: null });
+  const detail = await request(h.app).get(`/api/v1/admin/payouts/${created.body.data.id}`)
+    .auth(h.admin.accessToken, adminAuth).expect(200);
+  expect(detail.body.data.bookings).toEqual([expect.objectContaining(snapshot)]);
   expect((await request(h.app).post('/api/v1/admin/payouts').auth(h.admin.accessToken, adminAuth)
     .send({ expertId: expert.user.id, bookingIds: [booking.id] })).status).toBe(409);
   const transfer = await request(h.app).post(`/api/v1/admin/payouts/${created.body.data.id}/transfer`).auth(h.admin.accessToken, adminAuth)

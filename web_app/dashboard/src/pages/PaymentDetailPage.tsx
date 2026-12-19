@@ -9,7 +9,7 @@ import { ApiError } from '../api/client';
 import { getPayment, refundPayment } from '../api/payments';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/QueryState';
 import {
-  BOOKING_STATUS_LABELS, bookingStatusTone, describeApiError, formatDateTime, formatMoney,
+  BOOKING_STATUS_LABELS, bookingStatusTone, describeApiError, formatBookingTime, formatDateTime, formatMoney,
   PAYMENT_STATUS_LABELS, paymentStatusTone,
 } from '../fmt/format';
 import { useI18n } from '../i18n/i18n';
@@ -86,7 +86,9 @@ export function PaymentDetailPage() {
                       label={BOOKING_STATUS_LABELS[detail.booking.status as keyof typeof BOOKING_STATUS_LABELS] ?? detail.booking.status}
                     />
                   </Typography>
-                   <Typography>{t('الفترة')}: {formatDateTime(detail.booking.startsAt)} - {formatDateTime(detail.booking.endsAt)}</Typography>
+                  <Typography>
+                    {t('الفترة')}: {formatBookingTime(detail.booking.startsAt, detail.booking.timeZone, detail.booking.endsAt)}
+                  </Typography>
                    <Typography>{t('إجمالي الحجز')}: {formatMoney(detail.booking.totalAmount, detail.booking.currency)}</Typography>
                 </>
               )}

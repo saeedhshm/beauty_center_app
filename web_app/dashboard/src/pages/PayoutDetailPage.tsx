@@ -8,7 +8,7 @@ import { Link as RouterLink, useParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { getPayout, recordTransfer } from '../api/payouts';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/QueryState';
-import { describeApiError, formatDateTime, formatMoney } from '../fmt/format';
+import { describeApiError, formatBookingTime, formatDateTime, formatMoney } from '../fmt/format';
 import { useI18n } from '../i18n/i18n';
 
 export function PayoutDetailPage() {
@@ -94,7 +94,7 @@ export function PayoutDetailPage() {
                 <Stack key={booking.id} direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ justifyContent: 'space-between' }}>
                   <Typography>
                      <Button size="small" component={RouterLink} to={`/bookings/${booking.id}`}>{t('حجز #{{id}}', { id: booking.id.slice(0, 8) })}</Button>
-                    {' · '}{formatDateTime(booking.startsAt)}
+                    {' · '}{formatBookingTime(booking.startsAt, booking.timeZone)}
                   </Typography>
                    <Typography>{t('نصيب الخبيرة')}: {formatMoney(booking.expertEarning, booking.currency)}</Typography>
                 </Stack>

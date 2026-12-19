@@ -314,7 +314,7 @@ paths:
     post:
       operationId: retryAdminOutbox
       summary: Requeue one failed row with a fresh attempt budget
-      description: Only failed rows qualify; anything else answers 409. The retry itself is audited. Delivery still happens in the worker, never inside this request.
+      description: The failed-to-pending update and its audit row commit together. If the audit fails, the row stays failed with its original attempt budget. An unknown row returns 404 and a non-failed row returns 409. Delivery happens in the worker.
       security: [{ AdminBearer: [] }]
       parameters:
         - $ref: '#/components/parameters/Uuid'

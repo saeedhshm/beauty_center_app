@@ -37,6 +37,10 @@ export interface ClaimedDelivery {
 export class NotificationRepository {
   constructor(private readonly db: NotificationConnection) {}
 
+  transaction<T>(work: (repo: NotificationRepository) => Promise<T>) {
+    return this.db.transaction((tx) => work(new NotificationRepository(tx)));
+  }
+
   /**
    * Store the notification and its pending delivery in the caller's connection,
    * so the row commits with the business event or not at all.

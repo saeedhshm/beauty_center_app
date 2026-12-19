@@ -210,6 +210,34 @@ it('blocks refunds once a booking is linked to a recorded payout', async () => {
   expect(refund.body.error.code).toBe('BOOKING_IN_PAYOUT');
 });
 
+it('filters recorded and transferred payouts for the admin and expert lists', async () => {
+  const h = await harness();
+  const expert = await h.register('expert');
+  const other = await h.register('expert');
+  const recorded = randomUUID();
+  const transferred = randomUUID();
+  await pool.query(`
+    insert into payouts (id, expert_id, amount, currency, transfer_ref, transferred_at) values
+      ($1, $3, '80.00', 'EGP', null, null),
+      ($2, $3, '80.00', 'EGP', 'demo-transfer', now()),
+      (gen_random_uuid(), $4, '80.00', 'EGP', null, null)
+  `, [recorded, transferred, expert.user.id, other.user.id]);
+
+  const adminList = () => request(h.app).get('/api/v1/admin/payouts')
+    .auth(h.admin.accessToken, { type: 'bearer' }).query({ expertId: expert.user.id });
+  const expertList = () => request(h.app).get('/api/v1/experts/me/payouts')
+    .auth(expert.accessToken, { type: 'bearer' });
+  for (const list of [adminList, expertList]) {
+    const all = await list().expect(200);
+    expect(all.body.data.items.map((row: { id: string }) => row.id).sort()).toEqual([recorded, transferred].sort());
+    const outstanding = await list().query({ transferred: 'false' }).expect(200);
+    expect(outstanding.body.data.items).toEqual([expect.objectContaining({ id: recorded, transferredAt: null })]);
+    const done = await list().query({ transferred: 'true' }).expect(200);
+    expect(done.body.data.items).toEqual([expect.objectContaining({ id: transferred, transferredAt: expect.any(String) })]);
+    await list().query({ transferred: 'invalid' }).expect(422);
+  }
+});
+
 it('lists payout-eligible bookings per expert with the creation predicate', async () => {
   const h = await harness();
   const target = await h.readyExpert('300.50');

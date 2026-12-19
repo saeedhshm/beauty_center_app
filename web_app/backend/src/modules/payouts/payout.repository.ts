@@ -21,6 +21,12 @@ const eligibleBookingFields = {
   expertEarning: bookings.expertEarning, currency: bookings.currency, payoutId: bookings.payoutId,
 };
 
+const payoutBookingFields = {
+  id: bookings.id, status: bookings.status, startsAt: bookings.startsAt, endsAt: bookings.endsAt,
+  timeZone: bookings.timeZone, totalAmount: bookings.totalAmount,
+  expertEarning: bookings.expertEarning, currency: bookings.currency,
+};
+
 export class PayoutRepository {
   constructor(private readonly db: Database | Transaction) {}
   transaction<T>(work: (repo: PayoutRepository) => Promise<T>) {
@@ -74,11 +80,8 @@ export class PayoutRepository {
   }
 
   payoutBookings(payoutId: string) {
-    return this.db.select({
-      id: bookings.id, status: bookings.status, startsAt: bookings.startsAt, endsAt: bookings.endsAt,
-      timeZone: bookings.timeZone,
-      totalAmount: bookings.totalAmount, expertEarning: bookings.expertEarning, currency: bookings.currency,
-    }).from(bookings).where(eq(bookings.payoutId, payoutId)).orderBy(asc(bookings.startsAt), asc(bookings.id));
+    return this.db.select(payoutBookingFields).from(bookings).where(eq(bookings.payoutId, payoutId))
+      .orderBy(asc(bookings.startsAt), asc(bookings.id));
   }
 
   list(query: PayoutListQuery, page: Page, scope?: { expertId: string }) {
@@ -106,11 +109,7 @@ export class PayoutRepository {
 
   /** Selectable eligible rows for the admin payout screen; creation re-checks under row locks. */
   eligibleBookingRows(expertId: string) {
-    return this.db.select({
-      id: bookings.id, status: bookings.status, startsAt: bookings.startsAt, endsAt: bookings.endsAt,
-      totalAmount: bookings.totalAmount, expertEarning: bookings.expertEarning, currency: bookings.currency,
-    })
-      .from(bookings).where(this.eligibleFor(expertId))
+    return this.db.select(payoutBookingFields).from(bookings).where(this.eligibleFor(expertId))
       .orderBy(asc(bookings.startsAt), asc(bookings.id));
   }
 

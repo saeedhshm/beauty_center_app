@@ -8,7 +8,7 @@ import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-d
 import { ApiError } from '../api/client';
 import { createPayout, listEligibleBookings } from '../api/payouts';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/QueryState';
-import { describeApiError, formatDateTime, formatMoney } from '../fmt/format';
+import { describeApiError, formatBookingTime, formatMoney } from '../fmt/format';
 import { useI18n } from '../i18n/i18n';
 
 export function PayoutCreatePage() {
@@ -114,7 +114,7 @@ export function PayoutCreatePage() {
                     <TableCell>
                       <Button size="small" component={RouterLink} to={`/bookings/${booking.id}`}>#{booking.id.slice(0, 8)}</Button>
                     </TableCell>
-                    <TableCell>{formatDateTime(booking.startsAt)}</TableCell>
+                    <TableCell>{formatBookingTime(booking.startsAt, booking.timeZone)}</TableCell>
                     <TableCell>{formatMoney(booking.expertEarning, booking.currency)}</TableCell>
                   </TableRow>
                 ))}

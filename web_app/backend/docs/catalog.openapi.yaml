@@ -654,8 +654,10 @@ paths:
       description: >-
         Every figure is computed by the server across all matching rows, never
         from one results page. Money arrives as decimal strings per currency.
-        Outbox counts are current totals; everything else is bound to the
-        requested range (default: trailing 30 days, Africa/Cairo display).
+        Outbox counts and the latest worker heartbeat are current. Other metrics
+        use inclusive bounds compared as instants, including across UTC offsets.
+        To defaults to now; from defaults to 30 days before to. A reversed range
+        returns 422. The reporting display zone is Africa/Cairo.
       security: [{ AdminBearer: [] }]
       parameters:
         - name: from
@@ -1392,13 +1394,17 @@ components:
             items: { $ref: '#/components/schemas/GeoJsonRing' }
     AuditLog:
       type: object
-      required: [id, actorId, action, resourceType, resourceId, details, createdAt]
+      required: [id, actorId, actorName, action, resourceType, resourceId, cityName, details, createdAt]
       properties:
         id: { type: string, format: uuid }
         actorId: { type: string, format: uuid }
+        actorName: { type: [string, 'null'], description: Current account name if available }
         action: { type: string }
         resourceType: { type: string }
         resourceId: { type: string }
+        cityName:
+          type: [string, 'null']
+          description: For city actions, the name from action details, the city directory or a deletion record; null if unavailable or unrelated to a city.
         details: { type: object }
         createdAt: { type: string, format: date-time }
     PortfolioImage:

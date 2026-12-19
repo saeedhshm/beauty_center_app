@@ -33,6 +33,13 @@ export function formatDateTime(iso: string | null, timeZone = 'Africa/Cairo'): s
   }).format(new Date(time));
 }
 
+/** Older finance responses omit the snapshot zone; UTC still identifies the exact instant. */
+export function formatBookingTime(startsAt: string, timeZone = 'UTC', endsAt?: string): string {
+  const start = formatDateTime(startsAt, timeZone);
+  const period = endsAt ? `${start} - ${formatDateTime(endsAt, timeZone)}` : start;
+  return `${period} (${timeZone})`;
+}
+
 export function formatDate(iso: string | null): string {
   if (!iso) return '—';
   const time = Date.parse(iso);

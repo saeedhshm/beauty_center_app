@@ -41,6 +41,7 @@
 - `POST /webhooks/payments/demo` (عام بتوكن الحدث) — حدث `paid`/`failed` مع
   `paymentId, eventId, outcome, amount, currency, token`.
 - `GET /admin/payments` (فلترة `status, bookingId`) و`POST /admin/payments/:id/refund`.
+- `GET /admin/payments/:id` يعيد مع الدفعة لقطة الحجز المرتبط، ومنها `startsAt` و`endsAt` و`timeZone` لعرض موعده التاريخي.
 - الأخطاء: `INVALID_PROVIDER_TOKEN` (401)، `PAYMENT_ALREADY_SETTLED` و`AMOUNT_MISMATCH`
   (409)، مع `BOOKING_EXPIRED` و`INVALID_TRANSITION` و404 لغير الطرف.
 

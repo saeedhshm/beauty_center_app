@@ -93,15 +93,15 @@ export class NotificationService implements Notifier {
 
   async adminOutboxRetry(actor: AuthenticatedUser, id: string) {
     if (actor.role !== 'admin') throw new AppError(403, 'FORBIDDEN', 'ليس لديك صلاحية لهذه العملية');
-    const now = this.now();
-    const row = await this.repo.retryOutbox(id, now);
-    if (!row) {
-      const current = await this.repo.outboxRow(id);
-      if (!current) throw notFound();
-      throw new AppError(409, 'INVALID_TRANSITION', 'إعادة المحاولة متاحة للصفوف الفاشلة فقط');
-    }
-    await this.repo.audit(actor.id, 'outbox.retried', 'notification_outbox', id, {});
-    return { id: row.id, status: row.status };
+    return this.repo.transaction(async (repo) => {
+      const row = await repo.retryOutbox(id, this.now());
+      if (!row) {
+        if (!await repo.outboxRow(id)) throw notFound();
+        throw new AppError(409, 'INVALID_TRANSITION', 'إعادة المحاولة متاحة للصفوف الفاشلة فقط');
+      }
+      await repo.audit(actor.id, 'outbox.retried', 'notification_outbox', id, {});
+      return row;
+    });
   }
 
   /**

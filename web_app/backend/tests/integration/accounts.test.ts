@@ -190,7 +190,9 @@ it('lists audit logs for admins with filters and pagination', async () => {
   const filtered = await request(h.app).get('/api/v1/admin/audit-logs').auth(admin.accessToken, { type: 'bearer' })
     .query({ action: 'user.deactivated', actorId: adminId });
   expect(filtered.body.data.items.every((row: { action: string }) => row.action === 'user.deactivated')).toBe(true);
-  expect(filtered.body.data.items.map((row: { resourceId: string }) => row.resourceId)).toContain(customer.data.user.id);
+  expect(filtered.body.data.items).toContainEqual(expect.objectContaining({
+    resourceId: customer.data.user.id, actorName: 'Test admin', cityName: null,
+  }));
   expect(filtered.body.data.items[0]).not.toHaveProperty('passwordHash');
   const paged = await request(h.app).get('/api/v1/admin/audit-logs').auth(admin.accessToken, { type: 'bearer' }).query({ actorId: adminId, limit: 1 });
   expect(paged.body.data.items.length).toBeLessThanOrEqual(1);

@@ -30,6 +30,11 @@ export class OverviewService {
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
       throw new AppError(422, 'VALIDATION_ERROR', 'تحققي من البيانات المدخلة');
     }
+    if (!query.to && from > now) {
+      throw new AppError(422, 'VALIDATION_ERROR', 'تحققي من البيانات المدخلة', {
+        from: ['تاريخ البداية بعد نهاية الفترة الافتراضية'],
+      });
+    }
     const range = { from, to };
     const [bookings, payments, payouts, reviews, users, outbox, heartbeat] = await Promise.all([
       this.repo.bookingsByStatus(range),

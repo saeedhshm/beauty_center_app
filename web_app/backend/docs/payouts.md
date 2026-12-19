@@ -27,6 +27,8 @@
 - `GET /admin/payouts` (فلترة `expertId, transferred`) و`GET /admin/payouts/:id` مع حجوزاته.
 - `POST /admin/payouts/:id/transfer` — تسجيل التحويل اليدوي بمرجع.
 - `GET /experts/me/payouts` و`GET /experts/me/payouts/:id` — تحويلات الخبيرة وحجوزاتها.
+- في قائمة الإدارة وقائمة الخبيرة: `transferred=false` للمسجّل غير المحوّل، و`transferred=true` للمحوّل. حذف الفلتر يعيد الحالتين؛ أي قيمة أخرى تردّ `422`. يبقى نطاق الخبيرة محصورًا بتحويلاتها.
+- قائمة الحجوزات المؤهلة وتفاصيل التحويل تعيدان `timeZone` المحفوظة مع كل حجز لعرض موعده التاريخي.
 - `GET /experts/me/earnings` — ملخص محسوب على الخادم: `eligible` (مكتمل ومدفوع وغير
   مربوط) و`recorded` (مسجل غير محوّل) و`transferred`، مبالغ وعملات فقط دون تقديرات مضللة.
 - الأخطاء: `BOOKING_ALREADY_PAID_OUT` و`BOOKING_IN_PAYOUT` (409) مع `INVALID_TRANSITION`

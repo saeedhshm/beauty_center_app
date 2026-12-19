@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { afterAll, expect, inject, it } from 'vitest';
+import { afterAll, expect, inject, it, vi } from 'vitest';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
@@ -112,13 +112,28 @@ it('aggregates the admin overview across full data with documented definitions',
   expect(ranged.body.data.range.from <= ranged.body.data.range.to).toBe(true);
 });
 
-it('reviews and retries failed outbox rows idempotently with audit and worker safety', async () => {
+it('orders overview range bounds by instant across offsets', async () => {
+  const h = await harness();
+  const overview = () => request(h.app).get('/api/v1/admin/overview').auth(h.admin.accessToken, { type: 'bearer' });
+  const from = '2026-01-02T00:15:00+03:00';
+  const fromUtc = '2026-01-01T21:15:00.000Z';
+  const to = '2026-01-01T22:00:00.000Z';
+  const valid = await overview().query({ from, to }).expect(200);
+  expect(valid.body.data.range).toMatchObject({ from: fromUtc, to });
+  const equal = await overview().query({ from, to: fromUtc }).expect(200);
+  expect(equal.body.data.range).toMatchObject({ from: fromUtc, to: fromUtc });
+  const reversed = await overview().query({ from: to, to: from }).expect(422);
+  expect(reversed.body.error.fields.to).toBeDefined();
+  await overview().query({ from: new Date(Date.now() + 86400000).toISOString() }).expect(422);
+});
+
+it('rolls back a failed audit and commits exactly one audited outbox retry under concurrency', async () => {
   const h = await harness();
   const adminAuth = { type: 'bearer' } as const;
   const customer = await h.register('customer');
   const note = (await pool.query("insert into notifications (user_id, type, title, body) values ($1, 'booking_expired', 't', 'b') returning id", [customer.user.id])).rows[0];
   const row = (await pool.query(
-    "insert into notification_outbox (notification_id, user_id, status, attempts, next_attempt_at) values ($1, $2, 'failed', 8, now() - interval '1 hour') returning id",
+    "insert into notification_outbox (notification_id, user_id, status, attempts, last_error, next_attempt_at) values ($1, $2, 'failed', 8, 'synthetic failure', now() - interval '1 hour') returning *",
     [note.id, customer.user.id],
   )).rows[0];
   const listed = await request(h.app).get('/api/v1/admin/notifications/outbox').auth(h.admin.accessToken, adminAuth).query({ status: 'failed' });
@@ -128,19 +143,27 @@ it('reviews and retries failed outbox rows idempotently with audit and worker sa
   expect(found).toMatchObject({ status: 'failed', attempts: 8, userId: customer.user.id, type: 'booking_expired' });
   expect(JSON.stringify(found)).not.toContain('token');
   expect((await request(h.app).post(`/api/v1/admin/notifications/outbox/${row.id}/retry`).auth(customer.accessToken, adminAuth)).status).toBe(401);
-  const [first, second] = await Promise.all([
-    request(h.app).post(`/api/v1/admin/notifications/outbox/${row.id}/retry`).auth(h.admin.accessToken, adminAuth),
-    request(h.app).post(`/api/v1/admin/notifications/outbox/${row.id}/retry`).auth(h.admin.accessToken, adminAuth),
-  ]);
+  const retryRow = (id: string) => request(h.app).post(`/api/v1/admin/notifications/outbox/${id}/retry`).auth(h.admin.accessToken, adminAuth);
+  await retryRow(randomUUID()).expect(404);
+  const failedAudit = vi.spyOn(NotificationRepository.prototype, 'audit').mockRejectedValueOnce(new Error('test audit failure'));
+  try {
+    await retryRow(row.id).expect(500);
+  } finally {
+    failedAudit.mockRestore();
+  }
+  expect((await pool.query('select * from notification_outbox where id = $1', [row.id])).rows).toEqual([row]);
+  expect((await pool.query('select id from admin_audit_logs where resource_id = $1', [row.id])).rowCount).toBe(0);
+
+  const [first, second] = await Promise.all([retryRow(row.id), retryRow(row.id)]);
   const statuses = [first.status, second.status].sort();
   expect(statuses).toEqual([200, 409]);
   const winner = first.status === 200 ? first : second;
   expect(winner.body.data).toMatchObject({ id: row.id, status: 'pending' });
-  const retry = await request(h.app).post(`/api/v1/admin/notifications/outbox/${row.id}/retry`).auth(h.admin.accessToken, adminAuth);
+  const retry = await retryRow(row.id);
   expect(retry.status).toBe(409);
   expect(retry.body.error.code).toBe('INVALID_TRANSITION');
-  const audit = await pool.query("select action from admin_audit_logs where resource_type = 'notification_outbox' and resource_id = $1", [row.id]);
-  expect(audit.rows.map((r) => r.action)).toEqual(['outbox.retried']);
+  const audit = await pool.query("select action, actor_id from admin_audit_logs where resource_type = 'notification_outbox' and resource_id = $1", [row.id]);
+  expect(audit.rows).toEqual([{ action: 'outbox.retried', actor_id: h.admin.user.id }]);
 });
 
 it('lists late paid attempts without settling them', async () => {

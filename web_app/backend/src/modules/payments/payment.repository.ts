@@ -20,7 +20,7 @@ const paymentFields = {
 
 const bookingRefFields = {
   id: bookings.id, customerId: bookings.customerId, expertId: bookings.expertId,
-  status: bookings.status, startsAt: bookings.startsAt, endsAt: bookings.endsAt,
+  status: bookings.status, startsAt: bookings.startsAt, endsAt: bookings.endsAt, timeZone: bookings.timeZone,
   totalAmount: bookings.totalAmount, currency: bookings.currency, expiresAt: bookings.expiresAt,
   payoutId: bookings.payoutId,
 };

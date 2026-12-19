@@ -26,6 +26,7 @@ export interface PaymentBookingRef {
   status: string;
   startsAt: string;
   endsAt: string;
+  timeZone?: string;
   totalAmount: string;
   currency: string;
   expiresAt: string | null;

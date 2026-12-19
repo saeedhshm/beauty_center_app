@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Route, Routes } from 'react-router-dom';
@@ -110,5 +110,55 @@ describe('Overview and operations flow (mocked API responses, labeled)', () => {
     await waitFor(() => expect(screen.getByText('لا توجد إشعارات تعذّر إرسالها')).toBeInTheDocument());
     expect(screen.getByText('المدفوعات المتأخرة')).toBeInTheDocument();
     expect(await screen.findByText('ملغى')).toBeInTheDocument();
+  });
+
+  it('pages each queue independently and can return after retrying the last failure on page two', async () => {
+    const secondFailure = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee2';
+    const secondPayment = 'bbbbbbbb-cccc-dddd-eeee-fffffffffff2';
+    let retried = false;
+    stubFetch(async (path, init) => {
+      const url = new URL(path, 'http://localhost');
+      const page = Number(url.searchParams.get('page'));
+      if (url.pathname === `/api/v1/admin/notifications/outbox/${secondFailure}/retry` && init?.method === 'POST') {
+        retried = true;
+        return json({ data: { id: secondFailure, status: 'pending' } });
+      }
+      const pagination = { page, limit: 20, hasNext: page === 1 };
+      if (url.pathname === '/api/v1/admin/notifications/outbox' && url.searchParams.get('status') === 'failed') {
+        const items = page === 1 ? failedOutbox.data.items : [{
+          ...failedOutbox.data.items[0], id: secondFailure, lastError: 'older failure',
+        }];
+        return json({ data: { items: retried && page === 2 ? [] : items, pagination } });
+      }
+      if (url.pathname === '/api/v1/admin/payments/late') {
+        const first = latePayments.data.items[0]!;
+        return json({ data: { items: [page === 1 ? first : { ...first, id: secondPayment }], pagination } });
+      }
+      throw new Error(`unexpected ${path}`);
+    });
+    const user = userEvent.setup();
+    render(<RouterShell initialPath="/operations"><OperationsPage /></RouterShell>);
+    const outbox = within(screen.getByRole('navigation', { name: 'إشعارات تعذّر إرسالها' }));
+    const late = within(screen.getByRole('navigation', { name: 'المدفوعات المتأخرة' }));
+    const firstError = failedOutbox.data.items[0]!.lastError;
+    expect(await screen.findByText(firstError)).toBeInTheDocument();
+    expect(outbox.getByRole('button', { name: 'السابق' })).toBeDisabled();
+    await user.click(outbox.getByRole('button', { name: 'التالي' }));
+    expect(await screen.findByText('older failure')).toBeInTheDocument();
+    expect(outbox.getByRole('button', { name: 'التالي' })).toBeDisabled();
+    expect(late.getByText('صفحة 1')).toBeInTheDocument();
+
+    await user.click(late.getByRole('button', { name: 'التالي' }));
+    const paymentLink = () => screen.getByRole('link', { name: 'مراجعة الدفعة' });
+    await waitFor(() => expect(paymentLink()).toHaveAttribute('href', `/payments/${secondPayment}`));
+    expect(late.getByRole('button', { name: 'التالي' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }));
+    expect(await screen.findByText('لا توجد نتائج في هذه الصفحة')).toBeInTheDocument();
+    expect(outbox.getByText('صفحة 2')).toBeInTheDocument();
+    await user.click(outbox.getByRole('button', { name: 'السابق' }));
+    expect(await screen.findByText(firstError)).toBeInTheDocument();
+    expect(paymentLink()).toHaveAttribute('href', `/payments/${secondPayment}`);
+    await user.click(late.getByRole('button', { name: 'السابق' }));
+    await waitFor(() => expect(paymentLink()).toHaveAttribute('href', `/payments/${latePayments.data.items[0]!.id}`));
   });
 });
