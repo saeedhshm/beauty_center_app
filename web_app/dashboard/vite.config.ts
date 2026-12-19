@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'DASHBOARD_');
   return {
     plugins: [react()],
+    build: { license: { fileName: 'THIRD-PARTY-LICENSES.md' } },
     server: {
       port: 5173,
       proxy: {

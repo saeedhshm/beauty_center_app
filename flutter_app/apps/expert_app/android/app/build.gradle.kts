@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -30,11 +32,27 @@ android {
         versionName = flutter.versionName
     }
 
+    val signingFile = rootProject.file(providers.environmentVariable("LAMSA_ANDROID_SIGNING_PROPERTIES").getOrElse("key.properties"))
+    signingConfigs {
+        create("release") {
+            if (signingFile.isFile) {
+                val keys = Properties().apply { signingFile.inputStream().use { load(it) } }
+                fun value(name: String) = requireNotNull(keys.getProperty(name)?.takeIf { it.isNotBlank() }) {
+                    "Missing $name in signing properties"
+                }
+                storeFile = rootProject.file(value("storeFile"))
+                storePassword = value("storePassword")
+                keyAlias = value("keyAlias")
+                keyPassword = value("keyPassword")
+            }
+        }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        doFirst { check(signingFile.isFile) { "Release signing requires key.properties or LAMSA_ANDROID_SIGNING_PROPERTIES" } }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

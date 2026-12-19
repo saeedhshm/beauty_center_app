@@ -143,6 +143,9 @@ LIMIT 1;
 - لا أسرار في المستودع: لا `google-services.json` ولا `GoogleService-Info.plist`
   ولا مفاتيح APNs ولا بيانات بطاقات؛ التوكنات في الذاكرة والتخزين الآمن فقط.
 - لا رفع للمتاجر ولا production deploy ولا توقيع release دون تفويض صريح.
+- **Android:** في كل تطبيق، يتطلب بناء `release` مفتاح توقيع ولا يرجع إلى مفتاح `debug`. يجهّز مسؤول الإصدار ملف `android/key.properties` المحلي لذلك التطبيق، أو يضبط `LAMSA_ANDROID_SIGNING_PROPERTIES` لمسار مطلق خارج المشروع. يحتوي الملف الخاص على `storeFile` (يفضّل مسارًا مطلقًا)، و`keyAlias` و`storePassword` و`keyPassword`. بعد ضبط `ACCEPTANCE_API_URL` لعنوان HTTPS للقبول، شغّل من مجلد التطبيق: `flutter build appbundle --release --dart-define=APP_ENV=staging --dart-define="API_BASE_URL=$ACCEPTANCE_API_URL"`. تحقّق من شهادة الحزمة مقارنةً ببصمة المالك قبل التسليم. لا تُودع ملف الخصائص أو المفتاح في Git.
+- **iOS:** يختار المالك فريق Apple ومعرّف كل تطبيق وملف التزويد المناسب في `ios/Runner.xcworkspace`، ثم يبني `flutter build ipa --release` مع إعدادَي بيئة القبول وعنوان HTTPS نفسيهما. معرّف الفريق في مشروع Xcode لا يُثبت ملكية توقيع التوزيع. القبول يتطلب تثبيت النسختين الموقعتين وتحديثهما على جهاز؛ بناء المحاكي لا يغني عنه.
+- **فحص مخرجات التسليم:** لحزمة Android استخدم `jarsigner -verify build/app/outputs/bundle/release/app-release.aab` ثم `keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab` لمقارنة SHA-256 ببصمة شهادة الرفع المسلّمة من المالك. للـAPK استخدم `apksigner verify --print-certs` مع مساره. للـIPA افحص التطبيق داخل `Payload` بعد فك نسخة التوزيع، بـ`codesign --verify --deep --strict` ثم `codesign -dv --verbose=4` مع مسار `.app`، وطابق `TeamIdentifier` ومعرّف التطبيق مع ملف التزويد المقصود.
 - `APP_ENV=production` يتطلب `API_BASE_URL` بـHTTPS (مفروض في `AppConfig`).
 - استلام Push الفوري محجوب حتى توفير ملفات إعداد Firebase ومفتاح APNs.
 - ليست `production-ready`: بلا staging ولا نسخ احتياطي مجدول ولا مزودي دفع/إشعارات حقيقيين.
