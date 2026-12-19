@@ -1,6 +1,6 @@
 # تطبيقات لمسة
 
-يحتوي هذا المجلد على تطبيقين Flutter مستقلين وحزم مشتركة منفذة حتى المرحلة `A10`:
+يحتوي هذا المجلد على تطبيقين Flutter مستقلين وحزم مشتركة. اكتملت المراحل `A1–A7` و`A9`؛ تغطية `A8` محلية، وقبول `A10` ينتظر بيئة staging:
 
 - `apps/customer_app`: تطبيق العميلة (كتالوج، مواعيد، حجوزات، دفع Demo، إكمال، تقييم، تنبيهات).
 - `apps/expert_app`: تطبيق الخبيرة (ملف، خدمات، معرض، توفر، طلبات، إكمال، تقييم، تنبيهات، مستحقات).
@@ -103,22 +103,23 @@ flutter build ios --simulator --debug --dart-define=APP_ENV=development
 
 ## رحلة التكامل المحلية (ليست staging ولا E2E كاملًا)
 
-لا توجد بيئة staging. تُشغل الرحلتان ضد Backend محلي وقاعدة معزولة:
+تحتاج الرحلتان إلى API محلي وقاعدة اختبار معزولة بها خدمة مفعّلة ومدير الاختبار الاصطناعي المحدد في `integration_test/app_journey_test.dart`. استخدم [تهيئة أول مدير](../web_app/backend/docs/installation.md) لهذه القاعدة فقط ثم أنشئ الخدمة. لا تستخدم اعتماد الاختبار في تركيب المشتري.
 
 ```sh
-# 1. قاعدة معزولة + migrations (على خادم اختبار Postgres المحلي)
+# 1. من جذر المستودع: قاعدة معزولة + migrations (على خادم اختبار Postgres المحلي)
 createdb -h 127.0.0.1 -p 55433 -U lamsa_test lamsa_e2e
-cd ../../web_app/backend
-DATABASE_URL=postgresql://lamsa_test:lamsa_test@127.0.0.1:55433/lamsa_e2e npm run db:migrate
+(cd web_app/backend && DATABASE_URL=postgresql://lamsa_test@127.0.0.1:55433/lamsa_e2e npm run db:migrate)
 # 2. تهيئة مدير وخدمة (بيانات اصطناعية فقط)، ثم تشغيل API على 3100
-# 3. من apps/customer_app — رحلة تكامل API (بدون واجهات):
-LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 flutter test test/api_integration_journey_test.dart
-# 4. من apps/customer_app — تكامل الواجهة على محاكي/جهاز حقيقي:
-flutter test -d <device-id> --dart-define=LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 integration_test/app_journey_test.dart
-# 5. قبل انتهاء مهلة القبول، من apps/expert_app:
-flutter test -d <device-id> --dart-define=LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 --dart-define=LAMSA_E2E_EXPERT_PHONE=<synthetic-expert-phone> --dart-define=LAMSA_E2E_BOOKING_ID=<uuid> integration_test/accept_booking_test.dart
-# 6. من apps/customer_app لنفس الحجز:
-flutter test -d <device-id> --dart-define=LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 --dart-define=LAMSA_E2E_CUSTOMER_PHONE=<synthetic-customer-phone> --dart-define=LAMSA_E2E_BOOKING_ID=<uuid> integration_test/pay_booking_test.dart
+# 3. من جذر المستودع — رحلة تكامل API (بدون واجهات):
+(cd flutter_app/apps/customer_app && LAMSA_E2E_BASE_URL=http://127.0.0.1:3100 flutter test test/api_integration_journey_test.dart)
+# 4. عيّن DEVICE_ID من flutter devices ثم عنوان المضيف كما يراه المحاكي:
+DEVICE_API_URL=http://127.0.0.1:3100  # iOS Simulator
+# لمحاكي Android استخدم http://10.0.2.2:3100، أو نفذ adb -s "$DEVICE_ID" reverse tcp:3100 tcp:3100 واستخدم 127.0.0.1.
+(cd flutter_app/apps/customer_app && flutter test -d "${DEVICE_ID:?}" --dart-define=LAMSA_E2E_BASE_URL="$DEVICE_API_URL" integration_test/app_journey_test.dart)
+# 5. عيّن BOOKING_ID وEXPERT_PHONE وCUSTOMER_PHONE من الاستعلام أدناه ثم نفّذ القبول قبل انتهاء المهلة:
+(cd flutter_app/apps/expert_app && flutter test -d "$DEVICE_ID" --dart-define=LAMSA_E2E_BASE_URL="$DEVICE_API_URL" --dart-define=LAMSA_E2E_EXPERT_PHONE="${EXPERT_PHONE:?}" --dart-define=LAMSA_E2E_BOOKING_ID="${BOOKING_ID:?}" integration_test/accept_booking_test.dart)
+# 6. الدفع التجريبي لنفس الحجز:
+(cd flutter_app/apps/customer_app && flutter test -d "$DEVICE_ID" --dart-define=LAMSA_E2E_BASE_URL="$DEVICE_API_URL" --dart-define=LAMSA_E2E_CUSTOMER_PHONE="${CUSTOMER_PHONE:?}" --dart-define=LAMSA_E2E_BOOKING_ID="$BOOKING_ID" integration_test/pay_booking_test.dart)
 ```
 
 تغطي رحلة API: تسجيل الطرفين، اعتماد الخبيرة، التوفر، المواعيد، العنوان،
