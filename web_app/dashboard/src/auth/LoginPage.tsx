@@ -6,7 +6,7 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, type Path } from 'react-router-dom';
 import { z } from 'zod';
 import { ApiError } from '../api/client';
 import { useAuth } from './auth-context';
@@ -21,22 +21,20 @@ export function LoginPage() {
     phone: z.string().trim().regex(/^(?:01[0125]\d{8}|\+201[0125]\d{8}|05\d{8}|\+9665\d{8})$/, t('أدخل رقم الهاتف المسجّل بحساب الإدارة.')),
     password: z.string().min(1, t('أدخل كلمة المرور')).max(128, t('يجب ألا تتجاوز كلمة المرور 128 حرفًا.')),
   });
-  const navigate = useNavigate();
   const location = useLocation();
+  const from = (location.state as { from?: Path } | null)?.from;
   const [error, setError] = useState<{ message: string; requestId?: string } | null>(null);
   const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { phone: '', password: '' },
   });
 
-  if (auth.status === 'authenticated') return <Navigate to="/" replace />;
+  if (auth.status === 'authenticated') return <Navigate to={from?.pathname && from.pathname !== '/login' ? from : '/'} replace />;
 
   const submit = handleSubmit(async (values) => {
     setError(null);
     try {
       await auth.login(values.phone, values.password);
-      const requested = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
-      navigate(requested && requested !== '/login' ? requested : '/', { replace: true });
     } catch (cause) {
       if (cause instanceof ApiError) {
         setError({ message: cause.message, ...(cause.requestId ? { requestId: cause.requestId } : {}) });

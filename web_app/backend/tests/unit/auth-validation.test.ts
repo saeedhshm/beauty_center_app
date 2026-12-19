@@ -31,3 +31,11 @@ it('provides public demo defaults and preserves an explicit secret', () => {
   expect(parseAuthConfig({ AUTH_SECRET: custom }).AUTH_SECRET).toBe(custom);
   expect(() => parseAuthConfig({ AUTH_OTP_MODE: 'unknown' })).toThrow('AUTH_OTP_MODE');
 });
+
+it('refuses demo OTP in production and the public fixture secret outside demo mode', () => {
+  const production = { NODE_ENV: 'production', AUTH_SECRET: 'synthetic-auth-secret-long-enough-for-tests' };
+  expect(() => parseAuthConfig({ ...production, AUTH_OTP_MODE: 'demo' })).toThrow('Invalid auth configuration: AUTH_OTP_MODE');
+  expect(() => parseAuthConfig({ ...production, AUTH_SECRET: DEMO_AUTH_SECRET })).toThrow('Invalid auth configuration: AUTH_SECRET');
+  expect(() => parseAuthConfig({ AUTH_OTP_MODE: 'disabled', AUTH_SECRET: DEMO_AUTH_SECRET })).toThrow('Invalid auth configuration: AUTH_SECRET');
+  expect(parseAuthConfig(production)).toMatchObject({ AUTH_OTP_MODE: 'disabled', AUTH_SECRET: production.AUTH_SECRET });
+});

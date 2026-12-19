@@ -43,9 +43,9 @@ function harness() {
   return { app, register, admin };
 }
 
-it('resets a forgotten password by OTP and revokes every session', async () => {
+it.each(['customer', 'expert'] as const)('resets a forgotten %s password by OTP and revokes every session', async (role) => {
   const h = harness();
-  const first = await h.register();
+  const first = await h.register(role);
   const other = await request(h.app).post('/api/v1/auth/login').send({ phone: first.phone, password });
   expect(other.status).toBe(200);
   const challenge = await request(h.app).post('/api/v1/auth/password/otp').send({ phone: first.phone });
@@ -68,6 +68,23 @@ it('resets a forgotten password by OTP and revokes every session', async () => {
   const stored = (await pool.query('select password_hash from users where id = $1', [first.data.user.id])).rows[0];
   expect(stored.password_hash).toMatch(/^scrypt\$/);
   expect(stored.password_hash).not.toContain('Brand-new-password-1!');
+});
+
+it('excludes admin accounts from public password recovery without identifying them or revoking their sessions', async () => {
+  const h = harness();
+  const admin = await h.admin();
+  for (const number of [admin.user.phone, phone()]) {
+    const challenge = await request(h.app).post('/api/v1/auth/password/otp').send({ phone: number });
+    expect(challenge.status).toBe(202);
+    const input = { phone: number, challengeId: challenge.body.data.challengeId, otp: '123456', newPassword: 'Synthetic-new-password!' };
+    const denied = await request(h.app).post('/api/v1/auth/password/reset').send(input);
+    expect(denied.status).toBe(404);
+    expect(denied.body.error.code).toBe('ACCOUNT_NOT_FOUND');
+    const replay = await request(h.app).post('/api/v1/auth/password/reset').send(input);
+    expect(replay.body.error.code).toBe('INVALID_OTP');
+  }
+  expect((await request(h.app).get('/api/v1/admin/me').auth(admin.accessToken, { type: 'bearer' })).status).toBe(200);
+  expect((await request(h.app).post('/api/v1/admin/auth/login').send({ phone: admin.user.phone, password })).status).toBe(200);
 });
 
 it('changes the password only with the current one and ends other sessions', async () => {

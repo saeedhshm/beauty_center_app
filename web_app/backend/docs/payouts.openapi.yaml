@@ -71,7 +71,7 @@ paths:
     get:
       operationId: listEligiblePayoutBookings
       summary: Completed, paid, unlinked bookings available for a payout
-      description: Same eligibility predicate as payout creation; creation re-checks under row locks.
+      description: Each eligible booking appears once regardless of the number of paid attempts. Creation re-checks eligibility under row locks.
       security: [{ AdminBearer: [] }]
       parameters:
         - name: expertId
@@ -198,7 +198,7 @@ paths:
       security: [{ MobileBearer: [] }]
       responses:
         '200':
-          description: Server-computed eligible, recorded and transferred earnings; no projections
+          description: Server-computed eligible, recorded and transferred earnings by currency. Eligible earnings count the stored expert earning once per booking.
           content:
             application/json:
               schema:

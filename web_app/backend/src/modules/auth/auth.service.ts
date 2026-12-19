@@ -166,9 +166,8 @@ export class AuthService {
     return profile;
   }
 
-  // Recovery reuses the registration OTP machinery: a verified challenge for
-  // the phone rotates the hash and revokes every session. No session is issued;
-  // the client logs in again. In demo mode the code is the documented 123456.
+  // Public recovery is for mobile accounts only. Consume a valid challenge
+  // even when the phone has no eligible account.
   async resetPassword(input: { phone: string; challengeId: string; otp: string; newPassword: string }) {
     const passwordHash = await hashPassword(input.newPassword);
     const result = await this.repo.transaction(async (repo) => {
@@ -184,9 +183,8 @@ export class AuthService {
         return { error: 'INVALID_OTP' as const };
       }
       await repo.updateChallenge(challenge.id, { consumedAt: now });
-      const user = await repo.userByPhone(input.phone);
+      const user = await repo.resetMobilePassword(input.phone, passwordHash, now);
       if (!user) return { error: 'ACCOUNT_NOT_FOUND' as const };
-      await repo.updatePasswordHash(user.id, passwordHash, now);
       await repo.revokeUserSessions(user.id, now);
       return { data: null };
     });

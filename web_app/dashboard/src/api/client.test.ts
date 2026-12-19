@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest } from './client';
-import { saveSession } from '../auth/session-store';
+import { apiBlob, apiRequest, loginAdmin, logoutAdmin, restoreAdminSession } from './client';
+import { currentAccessToken, currentRefreshToken, saveSession } from '../auth/session-store';
 import type { AdminSession } from './types';
+import { errorBody, json } from '../test/http-stub';
 
 const oldSession: AdminSession = {
   user: { id: '92db8e98-7f27-45ca-9908-953423c26798', name: 'مدير العرض', phone: '+201000000001', role: 'admin', phoneVerified: true },
@@ -17,10 +18,6 @@ const newSession: AdminSession = {
   accessToken: 'la_new',
   refreshToken: 'lr_new',
 };
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -64,5 +61,57 @@ describe('API session rotation', () => {
       requestId: 'request-id',
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([200, 401])('discards a late %i refresh response after logout and another login', async (status) => {
+    saveSession(oldSession);
+    let finish!: (response: Response) => void;
+    const delayed = new Promise<Response>((resolve) => { finish = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/refresh')) return delayed;
+      if (String(input).endsWith('/logout')) return new Response(null, { status: 204 });
+      if (String(input).endsWith('/login')) return json({ data: newSession });
+      throw new Error('Unexpected route');
+    }));
+    const pending = restoreAdminSession();
+    await logoutAdmin();
+    await loginAdmin(newSession.user.phone, 'synthetic password');
+    finish(status === 200 ? json({ data: oldSession }) : errorBody('UNAUTHENTICATED', 401));
+
+    await expect(pending).rejects.toMatchObject({ status: 401 });
+    expect(currentAccessToken()).toBe(newSession.accessToken);
+    expect(currentRefreshToken()).toBe(newSession.refreshToken);
+  });
+
+  it.each([200, 401])('does not deliver or replay a previous session’s write after a late %i', async (status) => {
+    saveSession(oldSession);
+    let finish!: (response: Response) => void;
+    const delayed = new Promise<Response>((resolve) => { finish = resolve; });
+    const writes: Array<string | null> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/login')) return json({ data: newSession });
+      writes.push(new Headers(init?.headers).get('Authorization'));
+      return delayed;
+    }));
+    const pending = apiRequest('/api/v1/admin/services', { method: 'POST', body: '{}' });
+    await loginAdmin(newSession.user.phone, 'synthetic password');
+    finish(status === 200 ? json({ data: { id: 1 } }) : errorBody('UNAUTHENTICATED', 401));
+    await expect(pending).rejects.toMatchObject({ code: 'INVALID_SESSION' });
+    expect(writes).toEqual([`Bearer ${oldSession.accessToken}`]);
+    expect(currentRefreshToken()).toBe(newSession.refreshToken);
+  });
+
+  it('refreshes private document downloads through the same session and preserves the bytes', async () => {
+    saveSession(oldSession);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/refresh')) return json({ data: newSession });
+      const token = new Headers(init?.headers).get('Authorization');
+      return token === `Bearer ${newSession.accessToken}`
+        ? new Response('synthetic document', { headers: { 'content-type': 'application/pdf' } })
+        : errorBody('UNAUTHENTICATED', 401);
+    }));
+    const document = await apiBlob('/api/v1/admin/experts/test/identity-document/file');
+    expect(document.type).toBe('application/pdf');
+    expect(await document.text()).toBe('synthetic document');
   });
 });

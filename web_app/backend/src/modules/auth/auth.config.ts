@@ -13,8 +13,11 @@ const schema = z.object({
 
 export type AuthConfig = z.infer<typeof schema>;
 export function parseAuthConfig(input: NodeJS.ProcessEnv): AuthConfig {
-  const mode = input.AUTH_OTP_MODE ?? (input.NODE_ENV === 'production' ? 'disabled' : 'demo');
+  const production = input.NODE_ENV === 'production';
+  const mode = input.AUTH_OTP_MODE ?? (production ? 'disabled' : 'demo');
+  if (production && mode === 'demo') throw new Error('Invalid auth configuration: AUTH_OTP_MODE');
   const secret = mode === 'demo' && !input.AUTH_SECRET ? DEMO_AUTH_SECRET : input.AUTH_SECRET;
+  if (mode !== 'demo' && secret === DEMO_AUTH_SECRET) throw new Error('Invalid auth configuration: AUTH_SECRET');
   const result = schema.safeParse({ ...input, AUTH_OTP_MODE: mode, AUTH_SECRET: secret });
   if (!result.success) {
     throw new Error(`Invalid auth configuration: ${[...new Set(result.error.issues.map((i) => i.path.join('.')))].join(', ')}`);

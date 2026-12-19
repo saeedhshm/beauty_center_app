@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, ilike, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.js';
 import { authOtpChallenges, authRateLimits, authRefreshTokens, authSessions } from '../../db/schema/auth.js';
 import { adminAuditLogs } from '../../db/schema/admin.js';
@@ -95,6 +95,13 @@ export class AuthRepository {
 
   async updatePasswordHash(id: string, passwordHash: string, now: Date) {
     await this.db.update(users).set({ passwordHash, updatedAt: now }).where(eq(users.id, id));
+  }
+
+  async resetMobilePassword(phone: string, passwordHash: string, now: Date) {
+    const [user] = await this.db.update(users).set({ passwordHash, updatedAt: now })
+      .where(and(eq(users.phone, phone), inArray(users.role, ['customer', 'expert'])))
+      .returning({ id: users.id });
+    return user;
   }
 
   async revokeUserSessions(userId: string, now: Date) {

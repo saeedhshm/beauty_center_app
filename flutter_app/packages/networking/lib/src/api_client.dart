@@ -175,8 +175,8 @@ class ApiClient {
         ? await authenticator.accessToken()
         : null;
     final mergedHeaders = <String, Object?>{
-      if (token != null) 'Authorization': 'Bearer $token',
       ...?headers,
+      if (token != null) 'Authorization': 'Bearer $token',
     };
     try {
       final response = await _dio.request<T>(
@@ -219,6 +219,7 @@ class ApiClient {
             canRetry: canRetry,
             retried: true,
             responseType: responseType,
+            headers: headers,
           );
         }
       }

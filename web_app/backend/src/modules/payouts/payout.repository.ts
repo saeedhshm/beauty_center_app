@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { createDatabase } from '../../db/client.js';
 import { users } from '../../db/schema/core.js';
 import { adminAuditLogs } from '../../db/schema/admin.js';
@@ -93,12 +93,15 @@ export class PayoutRepository {
       .limit(page.limit + 1).offset((page.page - 1) * page.limit);
   }
 
-  /** Bookings earning their expert money now: completed, paid, not yet linked. */
+  private eligibleFor(expertId: string) {
+    const paidAttempt = this.db.select({ id: payments.id }).from(payments)
+      .where(and(eq(payments.bookingId, bookings.id), eq(payments.status, 'paid')));
+    return and(eq(bookings.expertId, expertId), eq(bookings.status, 'completed'), isNull(bookings.payoutId), exists(paidAttempt));
+  }
+
   eligibleBookings(expertId: string) {
     return this.db.select({ expertEarning: bookings.expertEarning, currency: bookings.currency })
-      .from(bookings)
-      .innerJoin(payments, and(eq(payments.bookingId, bookings.id), eq(payments.status, 'paid')))
-      .where(and(eq(bookings.expertId, expertId), eq(bookings.status, 'completed'), isNull(bookings.payoutId)));
+      .from(bookings).where(this.eligibleFor(expertId));
   }
 
   /** Selectable eligible rows for the admin payout screen; creation re-checks under row locks. */
@@ -107,9 +110,7 @@ export class PayoutRepository {
       id: bookings.id, status: bookings.status, startsAt: bookings.startsAt, endsAt: bookings.endsAt,
       totalAmount: bookings.totalAmount, expertEarning: bookings.expertEarning, currency: bookings.currency,
     })
-      .from(bookings)
-      .innerJoin(payments, and(eq(payments.bookingId, bookings.id), eq(payments.status, 'paid')))
-      .where(and(eq(bookings.expertId, expertId), eq(bookings.status, 'completed'), isNull(bookings.payoutId)))
+      .from(bookings).where(this.eligibleFor(expertId))
       .orderBy(asc(bookings.startsAt), asc(bookings.id));
   }
 

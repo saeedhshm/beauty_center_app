@@ -64,8 +64,8 @@ docker compose stop db
 | `LOG_LEVEL` | افتراضيًا info |
 | `DB_POOL_MAX` | من 1 إلى 50، افتراضيًا 10 |
 | `DB_TIMEOUT_MS` | مهلة اتصال/استعلام من 100 إلى 30000ms، افتراضيًا 3000 |
-| `AUTH_OTP_MODE` | `demo` للعرض برمز 123456، أو `disabled` لتعطيل الإرسال إلى حين ربط مزود |
-| `AUTH_SECRET` | افتراضي تجريبي معلن في وضع demo؛ قيمة خاصة بطول 32 حرفًا على الأقل خارج العرض؛ لا يحتاجه CLI migrations |
+| `AUTH_OTP_MODE` | `demo` للعرض المحلي برمز 123456، أو `disabled` لتعطيل الإرسال إلى حين ربط مزود. أمر `start:production` يفرض بيئة الإنتاج التي ترفض `demo`. |
+| `AUTH_SECRET` | افتراضي تجريبي معلن في وضع demo؛ يرفض خارج العرض، حيث يلزم سر خاص بطول 32 حرفًا على الأقل؛ لا يحتاجه CLI migrations |
 | `AUTH_ACCESS_TTL_SECONDS` | عمر access token؛ افتراضيًا 900 ثانية |
 | `AUTH_SESSION_TTL_SECONDS` | عمر الجلسة المطلق؛ افتراضيًا 2592000 ثانية |
 | `AUTH_OTP_TTL_SECONDS` | صلاحية رمز التسجيل؛ افتراضيًا 300 ثانية |

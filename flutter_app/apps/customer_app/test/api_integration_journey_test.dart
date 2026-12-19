@@ -66,7 +66,7 @@ void main() {
       expect(approve.statusCode, 200);
 
       // 4. Expert profile, price, and weekly availability.
-      final expertClient = _client(dio, expertSession.accessToken);
+      final expertClient = _client(dio, _StaticAuth(expertSession.accessToken));
       final expertCatalog = CatalogApi(expertClient);
       final availability = AvailabilityApi(expertClient);
       final services = await expertCatalog.services(limit: 50);
@@ -112,7 +112,21 @@ void main() {
       final slot = days.first.slots.first;
 
       // 6. Address inside Cairo + booking creation with idempotency.
-      final addresses = AddressApi(_client(dio, customerSession.accessToken));
+      final customerSessions = SessionManager(
+        expectedRole: AuthRole.customer,
+        gateway: auth,
+        store: MemorySessionStore(
+          StoredSession(
+            refreshToken: customerSession.refreshToken,
+            refreshExpiresAt: customerSession.refreshExpiresAt,
+          ),
+        ),
+      );
+      addTearDown(customerSessions.dispose);
+      await customerSessions.bootstrap();
+      expect(customerSessions.isAuthenticated, isTrue);
+      final signedCustomer = _client(dio, customerSessions);
+      final addresses = AddressApi(signedCustomer);
       final address = await addresses.create(
         label: 'home',
         addressText: 'E2E synthetic address',
@@ -120,14 +134,36 @@ void main() {
         lat: '30.044400',
         lng: '31.235700',
       );
-      final bookings = BookingApi(_client(dio, customerSession.accessToken));
-      final created = await bookings.createBooking(
+      // Send the pre-restore access token on the first POST only. The API
+      // returns a real 401; the mobile session handles refresh and replay.
+      var bookingAttempts = 0;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.method == 'POST' &&
+                options.path == '/api/v1/bookings') {
+              bookingAttempts++;
+              if (bookingAttempts == 1) {
+                options.headers['Authorization'] =
+                    'Bearer ${customerSession.accessToken}';
+              }
+            }
+            handler.next(options);
+          },
+        ),
+      );
+      final bookings = BookingApi(signedCustomer);
+      final key = const Uuid().v4();
+      Future<Booking> submit() => bookings.createBooking(
         expertId: expertId,
         serviceId: service.id,
         addressId: address.id,
         startsAt: slot.startsAt,
-        idempotencyKey: const Uuid().v4(),
+        idempotencyKey: key,
       );
+      final created = await submit();
+      expect(bookingAttempts, 2);
+      expect((await submit()).id, created.id);
       expect(created.status, 'pending');
       expect(created.totalAmount, isNotEmpty);
       expect(created.currency, isNotEmpty);
@@ -139,7 +175,7 @@ void main() {
       expect((await bookings.booking(created.id)).status, 'accepted');
 
       // 8. Demo payment confirms via the server webhook contract.
-      final payments = PaymentApi(_client(dio, customerSession.accessToken));
+      final payments = PaymentApi(signedCustomer);
       final intent = await payments.initiate(created.id);
       final event = await payments.sendDemoEvent(
         paymentId: intent.payment.id,
@@ -156,7 +192,7 @@ void main() {
       // 9. Expert completes; both review once.
       final completed = await expertBookings.complete(created.id);
       expect(completed.status, 'completed');
-      final reviews = ReviewApi(_client(dio, customerSession.accessToken));
+      final reviews = ReviewApi(signedCustomer);
       final expertReviews = ReviewApi(expertClient);
       await reviews.submit(created.id, rating: 5, comment: 'E2E synthetic');
       await expertReviews.submit(created.id, rating: 4);
@@ -172,9 +208,7 @@ void main() {
       expect(eligible, isNotEmpty);
 
       // 11. Notifications arrived; deep link resolves through a fresh fetch.
-      final notifications = NotificationApi(
-        _client(dio, customerSession.accessToken),
-      );
+      final notifications = NotificationApi(signedCustomer);
       final unread = await notifications.unreadCount();
       expect(unread, greaterThan(0));
       await notifications.markAllRead();
@@ -187,13 +221,13 @@ void main() {
   );
 }
 
-ApiClient _client(Dio dio, String? token) => ApiClient(
+ApiClient _client(Dio dio, ApiAuthenticator? authenticator) => ApiClient(
   config: AppConfig(
     environment: AppEnvironment.development,
     apiBaseUrl: _base.isEmpty ? 'http://127.0.0.1:3100' : _base,
   ),
   dio: dio,
-  authenticator: _StaticAuth(token),
+  authenticator: authenticator,
 );
 
 class _StaticAuth implements ApiAuthenticator {

@@ -1,5 +1,4 @@
-import { ApiError, apiRequest } from './client';
-import { currentAccessToken } from '../auth/session-store';
+import { apiBlob, apiRequest } from './client';
 import type { AdminExpert, AdminExpertDetail, ApprovalStatus, PageEnvelope } from './types';
 
 export interface ExpertFilters {
@@ -30,14 +29,6 @@ export function suspendExpert(id: string) {
 }
 
 export async function downloadIdentityDocument(id: string): Promise<{ blobUrl: string; contentType: string }> {
-  const token = currentAccessToken();
-  const response = await fetch(`/api/v1/admin/experts/${id}/identity-document/file`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => undefined) as { error?: { code?: string; message?: string }; requestId?: string } | undefined;
-    throw new ApiError(response.status, body?.error?.code ?? 'REQUEST_FAILED', body?.error?.message ?? 'تعذر تنزيل الوثيقة', body?.requestId);
-  }
-  const blob = await response.blob();
-  return { blobUrl: URL.createObjectURL(blob), contentType: response.headers.get('content-type') ?? 'application/octet-stream' };
+  const blob = await apiBlob(`/api/v1/admin/experts/${id}/identity-document/file`);
+  return { blobUrl: URL.createObjectURL(blob), contentType: blob.type || 'application/octet-stream' };
 }

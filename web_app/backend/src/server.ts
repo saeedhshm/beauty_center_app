@@ -26,6 +26,7 @@ import { MediaService } from './modules/catalog/media.service.js';
 import { OverviewRepository } from './modules/overview/overview.repository.js';
 import { OverviewService } from './modules/overview/overview.service.js';
 
+if (process.argv.includes('--production')) process.env.NODE_ENV = 'production';
 const env = parseEnv(process.env);
 const authConfig = parseAuthConfig(process.env);
 const logger = createLogger(env.LOG_LEVEL);

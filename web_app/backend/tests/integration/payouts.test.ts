@@ -140,6 +140,35 @@ it('rejects ineligible bookings, wrong experts and wrong roles', async () => {
   expect((await request(h.app).get(`/api/v1/experts/me/payouts/${booking.id}`).auth(other.accessToken, { type: 'bearer' })).status).toBe(403);
 });
 
+it('counts each eligible booking once, including two equal earnings and multiple paid receipts on one booking', async () => {
+  const h = await harness();
+  const target = await h.readyExpert();
+  const expertId = target.expert.user.id;
+  const from = tomorrowCairo();
+  const slots = (await request(h.app).get(`/api/v1/experts/${expertId}/slots`).query({ serviceId: target.service.id, from, to: from })).body.data.days[0].slots;
+  const one = await h.settledBooking(target, slots[0].startsAt);
+  const two = await h.settledBooking(target, slots[2].startsAt);
+  await pool.query(`insert into payments (booking_id, amount, currency, provider, status, paid_at)
+    values ($1, $2, $3, 'demo', 'paid', now())`, [one.booking.id, one.booking.totalAmount, one.booking.currency]);
+
+  const earnings = () => request(h.app).get('/api/v1/experts/me/earnings').auth(target.expert.accessToken, { type: 'bearer' });
+  const eligible = () => request(h.app).get('/api/v1/admin/payouts/eligible').auth(h.admin.accessToken, { type: 'bearer' }).query({ expertId });
+  const before = await earnings().expect(200);
+  expect(before.body.data.eligible).toHaveLength(1);
+  expect(before.body.data.eligible[0].currency).toBe(one.booking.currency);
+  expect(toCents(before.body.data.eligible[0].amount)).toBe(toCents(one.booking.expertEarning) + toCents(two.booking.expertEarning));
+  const list = await eligible().expect(200);
+  expect(list.body.data.bookings.map((row: { id: string }) => row.id)).toEqual([one.booking.id, two.booking.id]);
+
+  const created = await request(h.app).post('/api/v1/admin/payouts').auth(h.admin.accessToken, { type: 'bearer' })
+    .send({ expertId, bookingIds: [one.booking.id] }).expect(201);
+  expect(created.body.data.amount).toBe(one.booking.expertEarning);
+  expect((await earnings()).body.data.eligible).toEqual([{ currency: two.booking.currency, amount: two.booking.expertEarning }]);
+  expect((await eligible()).body.data.bookings.map((row: { id: string }) => row.id)).toEqual([two.booking.id]);
+  const receipts = await pool.query("select id from payments where booking_id = $1 and status = 'paid'", [one.booking.id]);
+  expect(receipts.rowCount).toBe(2);
+});
+
 it('transfers recorded payouts immutably and reports expert earnings from the server', async () => {
   const h = await harness();
   const { expert, service, booking } = await h.settledBooking();

@@ -1,4 +1,4 @@
-import { clearSession, currentAccessToken, currentRefreshToken, saveSession } from '../auth/session-store';
+import { clearSession, currentAccessToken, currentRefreshToken, currentSessionVersion, saveSession } from '../auth/session-store';
 import type { AdminSession, ApiEnvelope, ApiErrorBody } from './types';
 import { getActiveLocale, translate } from '../i18n/translations';
 
@@ -20,7 +20,15 @@ interface RequestOptions extends RequestInit {
   retryUnauthorized?: boolean;
 }
 
-let refreshInFlight: Promise<AdminSession> | null = null;
+let refreshInFlight: { version: number; promise: Promise<AdminSession> } | null = null;
+
+function invalidSession() {
+  return new ApiError(401, 'INVALID_SESSION', translate(getActiveLocale(), 'انتهت الجلسة. سجّل الدخول مجددًا.'));
+}
+
+function requireCurrentSession(version: number) {
+  if (version !== currentSessionVersion()) throw invalidSession();
+}
 
 async function responseBody(response: Response): Promise<unknown> {
   if (response.status === 204) return undefined;
@@ -29,8 +37,8 @@ async function responseBody(response: Response): Promise<unknown> {
   return response.json();
 }
 
-async function toApiError(response: Response, body: unknown) {
-  const value = body as ApiErrorBody | undefined;
+async function toApiError(response: Response) {
+  const value = await responseBody(response).catch(() => undefined) as ApiErrorBody | undefined;
   const retryAfter = response.headers.get('retry-after');
   const locale = getActiveLocale();
   const suffix = retryAfter ? ` ${translate(locale, 'حاول مجددًا بعد {{seconds}} ثانية.', { seconds: retryAfter })}` : '';
@@ -45,66 +53,90 @@ async function toApiError(response: Response, body: unknown) {
 
 async function send(path: string, options: RequestOptions, token: string | null) {
   const headers = new Headers(options.headers);
-  headers.set('Accept', 'application/json');
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   return fetch(path, { ...options, headers });
 }
 
 async function refreshAdminSession() {
-  if (refreshInFlight) return refreshInFlight;
+  const version = currentSessionVersion();
+  if (refreshInFlight?.version === version) return refreshInFlight.promise;
   const refreshToken = currentRefreshToken();
-  if (!refreshToken) throw new ApiError(401, 'INVALID_SESSION', translate(getActiveLocale(), 'انتهت الجلسة. سجّل الدخول مجددًا.'));
+  if (!refreshToken) {
+    clearSession();
+    throw invalidSession();
+  }
 
-  refreshInFlight = (async () => {
-    const response = await send('/api/v1/admin/auth/refresh', {
-      method: 'POST',
-      body: JSON.stringify({ refreshToken }),
-      auth: false,
-    }, null);
-    const body = await responseBody(response);
-    if (!response.ok) {
-      clearSession();
-      throw await toApiError(response, body);
-    }
-    const session = (body as ApiEnvelope<AdminSession>).data;
-    saveSession(session);
-    return session;
-  })().finally(() => {
-    refreshInFlight = null;
-  });
-
-  return refreshInFlight;
+  const promise = apiRequest<AdminSession>('/api/v1/admin/auth/refresh', {
+    method: 'POST',
+    body: JSON.stringify({ refreshToken }),
+    auth: false,
+  })
+    .then((session) => {
+      requireCurrentSession(version);
+      saveSession(session, 'refresh');
+      return session;
+    })
+    .catch((error: unknown) => {
+      // The server may have consumed the refresh token even if its response was lost.
+      if (version === currentSessionVersion()) clearSession();
+      throw error;
+    })
+    .finally(() => {
+      if (refreshInFlight?.version === version) refreshInFlight = null;
+    });
+  refreshInFlight = { version, promise };
+  return promise;
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function request<T>(path: string, options: RequestOptions, read: (response: Response) => Promise<T>): Promise<T> {
   const auth = options.auth ?? true;
-  const retryUnauthorized = options.retryUnauthorized ?? true;
-  const sentToken = auth ? currentAccessToken() : null;
+  const version = currentSessionVersion();
+  let sentToken = auth ? currentAccessToken() : null;
   let response = await send(path, options, sentToken);
-  let body = await responseBody(response);
 
-  if (response.status === 401 && auth && retryUnauthorized && currentRefreshToken()) {
+  if (response.status === 401 && auth && options.retryUnauthorized !== false && currentRefreshToken()) {
+    requireCurrentSession(version);
     if (sentToken === currentAccessToken()) await refreshAdminSession();
-    response = await send(path, { ...options, retryUnauthorized: false }, currentAccessToken());
-    body = await responseBody(response);
+    requireCurrentSession(version);
+    sentToken = currentAccessToken();
+    response = await send(path, options, sentToken);
   }
 
   if (!response.ok) {
-    if (response.status === 401 && auth) clearSession();
-    throw await toApiError(response, body);
+    const error = await toApiError(response);
+    if (auth) {
+      requireCurrentSession(version);
+      if (response.status === 401 && sentToken === currentAccessToken()) clearSession();
+    }
+    throw error;
   }
-  if (response.status === 204) return undefined as T;
-  return (body as ApiEnvelope<T>).data;
+  const result = await read(response);
+  if (auth) requireCurrentSession(version);
+  return result;
+}
+
+export function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return request(path, options, async (response) => {
+    if (response.status === 204) return undefined as T;
+    return (await responseBody(response) as ApiEnvelope<T>).data;
+  });
+}
+
+export function apiBlob(path: string) {
+  return request(path, { headers: { Accept: '*/*' } }, (response) => response.blob());
 }
 
 export async function loginAdmin(phone: string, password: string) {
+  const version = currentSessionVersion();
   const session = await apiRequest<AdminSession>('/api/v1/admin/auth/login', {
     method: 'POST',
     body: JSON.stringify({ phone, password }),
     auth: false,
     retryUnauthorized: false,
   });
+  requireCurrentSession(version);
   saveSession(session);
   return session;
 }

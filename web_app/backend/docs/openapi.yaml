@@ -9,9 +9,10 @@ info:
     expert availability with slots, the booking state machine with history,
     demo payments and refunds, expert payouts, mutual reviews and the
     caller's notification feed with durable push delivery.
-    Registration requires an OTP challenge. The MVP defaults to explicit demo delivery
-    using code 123456 without SMS or proof of phone ownership. AUTH_OTP_MODE=disabled
-    returns OTP_DELIVERY_UNAVAILABLE until a real provider adapter is implemented.
+    Registration requires an OTP challenge. Local demo delivery uses code 123456
+    without SMS or proof of phone ownership. Production rejects demo mode and the
+    public demo secret. AUTH_OTP_MODE=disabled returns OTP_DELIVERY_UNAVAILABLE
+    for delivery requests until a real provider adapter is implemented.
     Tokens are opaque Bearer tokens, not JWTs.
     Readiness checks database connectivity, not business schema completeness.
     All responses use Cache-Control no-store and a server-generated X-Request-ID.
@@ -259,8 +260,8 @@ paths:
   /api/v1/auth/password/reset:
     post:
       operationId: resetPasswordByOtp
-      summary: Verify OTP and rotate the password, revoking every session
-      description: No session is issued; the client logs in again explicitly.
+      summary: Reset a customer or expert password by OTP and revoke their sessions
+      description: A valid challenge is consumed even if no mobile account can be recovered. Administrator credentials and sessions are never changed by this endpoint. No session is issued.
       requestBody:
         required: true
         content:
@@ -285,7 +286,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: ACCOUNT_NOT_FOUND when no account holds the verified phone
+          description: ACCOUNT_NOT_FOUND when the phone has no recoverable mobile account, including administrator numbers
           content:
             application/json:
               schema:
